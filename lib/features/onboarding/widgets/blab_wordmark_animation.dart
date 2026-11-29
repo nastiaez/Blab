@@ -1,7 +1,7 @@
-import 'dart:math' as math;
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:flutter/material.dart';
-import 'wordmark_paths.dart';
+import 'curl_points.dart';
 
 /// The Blab wordmark assembles itself from its existing vector letterforms.
 ///
@@ -17,8 +17,8 @@ class BlabWordmarkAnimation extends StatefulWidget {
   });
 
   static const handoffHold = Duration.zero;
-  static const motionDuration = Duration(milliseconds: 790);
-  static const duration = Duration(milliseconds: 790);
+  static const motionDuration = Duration(milliseconds: 1710);
+  static const duration = Duration(milliseconds: 1710);
 
   final bool animate;
   final VoidCallback? onCompleted;
@@ -47,7 +47,6 @@ class _BlabWordmarkAnimationState extends State<BlabWordmarkAnimation>
     if (widget.animate) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (widget.startAfter != null) await widget.startAfter;
-        await Future<void>.delayed(BlabWordmarkAnimation.handoffHold);
         if (mounted) _controller.forward();
       });
     } else {
@@ -88,170 +87,101 @@ class _BlabWordmarkAnimationState extends State<BlabWordmarkAnimation>
 }
 
 class _WordmarkFrame extends StatelessWidget {
-  const _WordmarkFrame({required double t}) : _elapsed = t;
-
-  final double _elapsed;
-
-  // Remove only 160ms of the deployed solo-a idle interval. Every frame
-  // before that idle and every subsequent letter movement retain their pace.
-  double get t {
-    final elapsedMs = _elapsed * 790;
-    if (elapsedMs <= 76) return elapsedMs / 950;
-    if (elapsedMs < 172.5) {
-      return (76 + (elapsedMs - 76) * (256.5 / 96.5)) / 950;
-    }
-    return (elapsedMs + 160) / 950;
-  }
-
+  const _WordmarkFrame({required this.t});
+  final double t;
   @override
   Widget build(BuildContext context) {
-    final aIntro = _progress(t, 0, 0.08, Curves.easeOutCubic);
-    final aSettle = _progress(t, 0.35, 0.50, Curves.easeInOutCubic);
-    final lWalk = _progress(t, 0.35, 0.50, Curves.easeOutCubic);
-    final firstB = _progress(t, 0.52, 0.65, Curves.easeOutCubic);
-    final lastB = _progress(t, 0.72, 0.94, Curves.easeInOutCubic);
-    final finalSettle = _progress(t, 0.94, 1, Curves.easeOutCubic);
-
-    final eyebrowRaise = _progress(t, 0.37, 0.49, Curves.easeOutCubic);
-    final eyebrowLower = _progress(t, 0.68, 0.76, Curves.easeInOutCubic);
-    final eyebrow = eyebrowRaise * (1 - eyebrowLower);
-
-    final duckDown = _progress(t, 0.74, 0.82, Curves.easeOutCubic);
-    final duckUp = _progress(t, 0.86, 0.94, Curves.easeInOutCubic);
-    final duck = duckDown * (1 - duckUp);
-    final duckScale = _lerp(1, 0.91, duck);
-    final duckY = _lerp(0, 3.2, duck);
-
-    final wordScale = _lerp(0.985, 1, finalSettle);
-    final wordY = _lerp(1.2, 0, finalSettle);
-
-    return Transform.translate(
-      offset: Offset(0, wordY),
-      child: Transform.scale(
-        scale: wordScale,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            _aLetter(
-              opacity: 1,
-              dx: _lerp(-17, 0, aSettle),
-              scale: _lerp(0.92, 1, aIntro),
-              eyebrow: eyebrow,
-              duck: duck,
-            ),
-            _letter(
-              key: const Key('blab-l'),
-              path: wordmarkLPath,
-              opacity: _progress(t, 0.35, 0.41, Curves.easeOut),
-              dx: _lerp(-44, 0, lWalk),
-              dy: -math.sin(lWalk * math.pi * 2).abs() * 4.5 + duckY,
-              rotation: math.sin(lWalk * math.pi * 2) * 0.06,
-              scale: duckScale,
-              alignment: const Alignment(-0.30, 0.72),
-            ),
-            _letter(
-              key: const Key('blab-first-b'),
-              path: wordmarkBPath,
-              opacity: firstB,
-              dx: _lerp(-52, 0, firstB),
-            ),
-            _letter(
-              key: const Key('blab-last-b'),
-              path: wordmarkBPath,
-              opacity: _progress(t, 0.72, 0.76, Curves.easeOut),
-              dx: 149.062 * lastB,
-              dy: -math.sin(lastB * math.pi) * 24,
-              rotation: -math.sin(lastB * math.pi) * 0.09,
-              scale: _lerp(0.96, 1, lastB) + math.sin(lastB * math.pi) * 0.04,
-            ),
-          ],
-        ),
-      ),
+    // A moving front colors only the ink that is changing.
+    final elapsed = (t * BlabWordmarkAnimation.motionDuration.inMilliseconds - 320).clamp(0.0, 1390.0);
+    // Keep the opening identical; stretch only the arrow beat and final hold.
+    final ms = elapsed <= 390 ? elapsed : 390 + (elapsed - 390) / 2.5;
+    final front = (ms / 565).clamp(0.0, 1.0) * 1.78;
+    final arrow = Curves.easeInOutSine.transform(
+      ((ms - 390) / 260).clamp(0.0, 1.0),
     );
-  }
-
-  Widget _aLetter({
-    required double opacity,
-    required double dx,
-    required double scale,
-    required double eyebrow,
-    required double duck,
-  }) {
-    final duckScale = _lerp(1, 0.91, duck);
-    return Positioned.fill(
-      key: const Key('blab-a'),
-      child: Opacity(
-        opacity: opacity.clamp(0, 1),
-        child: Transform.translate(
-          offset: Offset(dx, _lerp(0, 3.2, duck)),
-          child: Transform.scale(
-            scaleX: scale * _lerp(1, 1.04, eyebrow) * duckScale,
-            scaleY: scale * _lerp(1, 1.13, eyebrow) * duckScale,
-            alignment: const Alignment(0.15, 0.92),
-            child: Transform.rotate(
-              angle: -0.035 * eyebrow,
-              alignment: const Alignment(0.15, 0.92),
-              child: CustomPaint(
-                size: const Size(198, 72),
-                painter: _GlyphPainter(wordmarkAPath),
-              ),
+    Widget masked(Widget child, bool settled) => ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) =>
+          LinearGradient(
+            colors: settled
+                ? [Colors.black, Colors.transparent]
+                : [Colors.transparent, Colors.black],
+          ).createShader(
+            Rect.fromLTRB(
+              (front - .78) * r.width,
+              0,
+              (front - .53) * r.width,
+              r.height,
             ),
           ),
-        ),
-      ),
+      child: child,
     );
-  }
-
-  Widget _letter({
-    required Key key,
-    required Path path,
-    required double opacity,
-    double dx = 0,
-    double dy = 0,
-    double rotation = 0,
-    double scale = 1,
-    Alignment alignment = Alignment.center,
-  }) {
-    return Positioned.fill(
-      child: Opacity(
-        opacity: opacity.clamp(0, 1),
-        child: Transform.translate(
-          offset: Offset(dx, dy),
-          child: Transform.rotate(
-            angle: rotation,
-            alignment: alignment,
-            child: Transform.scale(
-              scale: scale,
-              alignment: alignment,
-              child: CustomPaint(
-                key: key,
-                size: const Size(198, 72),
-                painter: _GlyphPainter(path),
-              ),
+    final logo = SvgPicture.asset(
+      'assets/onboarding/blab-logo-official-black.svg',
+    );
+    final finishedInk = ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) =>
+          const LinearGradient(
+            colors: [Colors.black, Colors.transparent],
+          ).createShader(
+            Rect.fromLTRB(
+              (.875 + .14 * arrow) * r.width,
+              0,
+              (.91 + .14 * arrow) * r.width,
+              r.height,
             ),
           ),
-        ),
-      ),
+      child: logo,
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ClipRect(child: masked(CustomPaint(painter: _Curls(front)), false)),
+        masked(finishedInk, true),
+      ],
     );
   }
 }
 
-double _progress(double value, double start, double end, Curve curve) {
-  final normalized = ((value - start) / (end - start)).clamp(0.0, 1.0);
-  return curve.transform(normalized);
-}
-
-double _lerp(double start, double end, double progress) =>
-    start + (end - start) * progress;
-
-class _GlyphPainter extends CustomPainter {
-  const _GlyphPainter(this.path);
-  final Path path;
+class _Curls extends CustomPainter {
+  const _Curls(this.t);
+  final double t;
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawPath(path, Paint()..color = const Color(0xFFF88C5A));
+    final k = size.width / 891;
+    canvas.translate(0, (size.height - 322 * k) / 2);
+    canvas.scale(k);
+    final pen = Paint()
+      ..shader = LinearGradient(
+        colors: const [Color(0xffD4694A), Color(0xffD4694A), Colors.black],
+        stops: const [0, .55, 1],
+      ).createShader(Rect.fromLTRB((t - .53) * 891, 0, t * 891, 322))
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 32
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    for (var j = 0; j < curlPairs.length; j++) {
+      final row = curlPairs[j];
+      final path = Path();
+      for (var i = 0; i < row.length; i += 4) {
+        final t = j < 3
+            ? Curves.easeInOutSine.transform((this.t / .99).clamp(0.0, 1.0))
+            : Curves.easeInOut.transform(
+                ((this.t - row[i] / 891) / .53).clamp(0.0, 1.0),
+              );
+        final x = row[i] + (row[i + 2] - row[i]) * t;
+        final y = row[i + 1] + (row[i + 3] - row[i + 1]) * t;
+        if (i == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      canvas.drawPath(path, pen);
+    }
   }
 
   @override
-  bool shouldRepaint(_GlyphPainter oldDelegate) => oldDelegate.path != path;
+  bool shouldRepaint(_Curls old) => old.t != t;
 }

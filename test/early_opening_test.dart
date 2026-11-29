@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:blab/app/early_opening.dart';
 import 'package:blab/features/onboarding/widgets/blab_wordmark_animation.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets('first frame precedes initialization; slow loading holds logo', (
     tester,
   ) async {
@@ -51,7 +53,7 @@ void main() {
   });
 
   testWidgets(
-    'fast initialization cannot mount heavy UI during approved motion',
+    'first launch prepares destination but stays covered for full motion',
     (tester) async {
       late VoidCallback destinationReady;
       var built = false;
@@ -67,7 +69,10 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 120));
-      expect(built, isFalse);
+      expect(built, isTrue);
+      destinationReady();
+      await tester.pump();
+      await tester.pump();
       expect(find.byType(BlabWordmarkAnimation), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
@@ -78,6 +83,29 @@ void main() {
     },
   );
 
+  testWidgets('return launch uncovers a ready destination before motion ends', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'blab_opening_seen_v1': true});
+    late VoidCallback ready;
+    await tester.pumpWidget(
+      EarlyOpening(
+        initialize: () async {},
+        application: (r) {
+          ready = r;
+          return const MaterialApp(home: Text('Chats'));
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(BlabWordmarkAnimation), findsOneWidget);
+    ready();
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(BlabWordmarkAnimation), findsNothing);
+    expect(find.text('Chats'), findsOneWidget);
+  });
   testWidgets('failure stays closed, Retry recovers without replay', (
     tester,
   ) async {
@@ -176,15 +204,6 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 2));
     expect(initialized, isFalse);
-    Opacity letterOpacity() => tester.widget<Opacity>(
-      find
-          .ancestor(
-            of: find.byKey(const Key('blab-l')),
-            matching: find.byType(Opacity),
-          )
-          .first,
-    );
-    expect(letterOpacity().opacity, 0);
     paint.complete();
     await tester.pump();
     await tester.pump();
@@ -192,7 +211,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
-    expect(letterOpacity().opacity, greaterThan(0));
+    expect(find.byType(BlabWordmarkAnimation), findsOneWidget);
     await tester.pumpAndSettle();
   });
 }

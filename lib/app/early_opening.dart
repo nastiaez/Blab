@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/material.dart';
 
@@ -34,6 +35,25 @@ class _EarlyOpeningState extends State<EarlyOpening> {
   bool _destinationReady = false;
   bool _failed = false;
   bool _covered = true;
+  bool? _seen;
+  static const _seenKey = 'blab_opening_seen_v1';
+  Future<void> _readSeen() async {
+    try {
+      final prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(milliseconds: 200),
+      );
+      _seen = prefs.getBool(_seenKey) ?? false;
+    } catch (_) {
+      _seen = true; // Storage must never strand someone on the opening.
+    }
+    if (mounted) _uncoverWhenReady();
+  }
+
+  Future<void> _rememberSeen() async {
+    try {
+      await (await SharedPreferences.getInstance()).setBool(_seenKey, true);
+    } catch (_) {}
+  }
 
   @override
   void initState() {
@@ -43,6 +63,7 @@ class _EarlyOpeningState extends State<EarlyOpening> {
       if (widget.firstPaint != null) await widget.firstPaint;
       if (!mounted) return;
       widget.trace?.call('opening-rasterized');
+      unawaited(_readSeen());
       unawaited(_initialize());
     });
   }
@@ -65,7 +86,7 @@ class _EarlyOpeningState extends State<EarlyOpening> {
   }
 
   void _mountWhenReady() {
-    if (!_servicesReady || !_motionComplete || _application != null) return;
+    if (!_servicesReady || _application != null) return;
     setState(() => _application = widget.application(_onDestinationReady));
     widget.trace?.call('application-mounted');
   }
@@ -80,8 +101,10 @@ class _EarlyOpeningState extends State<EarlyOpening> {
   }
 
   void _uncoverWhenReady() {
-    if (!_covered || !_destinationReady || !_motionComplete) return;
+    if (!_covered || !_destinationReady || (!_motionComplete && _seen != true))
+      return;
     setState(() => _covered = false);
+    if (_seen != true) unawaited(_rememberSeen());
     widget.trace?.call('destination-visible');
   }
 
