@@ -101,8 +101,11 @@ class _EarlyOpeningState extends State<EarlyOpening> {
   }
 
   void _uncoverWhenReady() {
-    if (!_covered || !_destinationReady || (!_motionComplete && _seen != true))
+    if (!_covered ||
+        !_destinationReady ||
+        (!_motionComplete && _seen != true)) {
       return;
+    }
     setState(() => _covered = false);
     if (_seen != true) unawaited(_rememberSeen());
     widget.trace?.call('destination-visible');
