@@ -675,8 +675,88 @@ Future<void> runStationaryTranslationJourney(
   }
 }
 
+Future<void> runDeepDiveKeyboardJourney(
+  WidgetTester tester, {
+  Future<void> Function(String)? capture,
+  Future<void> Function(Offset, bool)? nativeGesture,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  final container = _containerForHeader(
+    _PrimaryKnownLanguageChatService(chatMode: 'practice'),
+  );
+  try {
+    await tester.pumpWidget(
+      _host(container, theme: blabTheme, locale: const Locale('en')),
+    );
+    await _settle(tester);
+
+    const draft = 'Unsent draft';
+    final composer = find.byType(EditableText).last;
+    final input = tester.widget<EditableText>(composer);
+    if (capture == null) {
+      await tester.enterText(composer, draft);
+    } else {
+      await tester.tap(composer);
+      input.controller.text = draft;
+    }
+    await _settle(tester);
+    if (nativeGesture != null) {
+      for (var i = 0; i < 30 && tester.view.viewInsets.bottom == 0; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(tester.view.viewInsets.bottom, greaterThan(0));
+      await _settle(tester);
+    }
+    if (nativeGesture == null) {
+      await tester.longPress(find.byType(MessageInteractionTarget).first);
+    } else {
+      final message = find.text('Hallo');
+      await nativeGesture(tester.getCenter(message), true);
+    }
+    await _settle(tester);
+    expect(find.text('Deep Dive'), findsOneWidget);
+    expect(input.focusNode.hasFocus, isTrue);
+    if (capture != null) {
+      expect(tester.view.viewInsets.bottom, greaterThan(0));
+      await capture('01-keyboard-and-message-menu');
+    }
+    final deepDiveAction = find.text('Deep Dive');
+    if (nativeGesture == null) {
+      await tester.tap(deepDiveAction);
+    } else {
+      await nativeGesture(tester.getCenter(deepDiveAction), false);
+    }
+    await _settle(tester);
+    expect(find.text('Deep Dive'), findsOneWidget);
+    expect(input.focusNode.hasFocus, isFalse);
+    if (capture != null) {
+      expect(tester.view.viewInsets.bottom, 0);
+      await capture('02-deep-dive-keyboard-closed');
+    }
+
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    expect(input.focusNode.hasFocus, isFalse);
+    expect(tester.widget<EditableText>(composer).controller.text, draft);
+    if (capture != null) {
+      await capture('03-back-draft-retained');
+    }
+  } finally {
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await tester.pump();
+  }
+}
+
 void main() {
   setUpAll(loadMaterialTestFonts);
+
+  testWidgets(
+    'Deep Dive dismisses the keyboard and retains the draft',
+    runDeepDiveKeyboardJourney,
+  );
+
   for (final locale in ['en', 'de', 'es', 'uk']) {
     for (final scale in [1.0, 2.0]) {
       testWidgets('group layout narrow $locale scale$scale', (tester) async {
