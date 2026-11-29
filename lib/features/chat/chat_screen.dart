@@ -2352,6 +2352,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                         message,
                                       ).languageCode,
                                     );
+                                    _inputFocus.unfocus();
                                     _closeSelection();
                                     Navigator.of(
                                       context,
