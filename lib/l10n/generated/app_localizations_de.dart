@@ -662,6 +662,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Übersetzung fehlgeschlagen · Erneut versuchen';
 
   @override
+  String get couldntTranslateWordRetry =>
+      'Übersetzung fehlgeschlagen. Erneut versuchen';
+
+  @override
   String get couldntCheckRetry => 'Prüfung fehlgeschlagen · Erneut versuchen';
 
   @override

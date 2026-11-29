@@ -314,6 +314,7 @@
   "translating": "Translating…",
   "checking": "Checking…",
   "couldntTranslateRetry": "Couldn’t translate · Retry",
+  "couldntTranslateWordRetry": "Couldn’t translate. Retry",
   "couldntCheckRetry": "Couldn’t check · Retry",
   "correction": "Correction",
   "possibleCorrection": "Possible correction",

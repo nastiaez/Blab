@@ -655,6 +655,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get couldntTranslateRetry => 'Couldn’t translate · Retry';
 
   @override
+  String get couldntTranslateWordRetry => 'Couldn’t translate. Retry';
+
+  @override
   String get couldntCheckRetry => 'Couldn’t check · Retry';
 
   @override

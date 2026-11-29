@@ -244,6 +244,7 @@
   "translating": "Wird übersetzt…",
   "checking": "Wird geprüft…",
   "couldntTranslateRetry": "Übersetzung fehlgeschlagen · Erneut versuchen",
+  "couldntTranslateWordRetry": "Übersetzung fehlgeschlagen. Erneut versuchen",
   "couldntCheckRetry": "Prüfung fehlgeschlagen · Erneut versuchen",
   "correction": "Korrektur",
   "possibleCorrection": "Mögliche Korrektur",

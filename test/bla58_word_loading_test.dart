@@ -258,10 +258,10 @@ void main() {
     await t.pump();
     pending.completeError(Exception('fixture offline'));
     await t.pump();
-    expect(find.text('Couldn’t translate · Retry'), findsOneWidget);
+    expect(find.text('Couldn’t translate. Retry'), findsOneWidget);
     await t.pump(const Duration(seconds: 3));
     expect(requests, hasLength(1));
-    await t.tap(find.text('Couldn’t translate · Retry'));
+    await t.tap(find.text('Couldn’t translate. Retry'));
     await t.pump();
     expect(find.text('short recovered'), findsOneWidget);
     expect(requests, hasLength(2));

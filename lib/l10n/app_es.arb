@@ -244,6 +244,7 @@
   "translating": "Traduciendo…",
   "checking": "Revisando…",
   "couldntTranslateRetry": "No se pudo traducir · Reintentar",
+  "couldntTranslateWordRetry": "No se pudo traducir. Reintentar",
   "couldntCheckRetry": "No se pudo revisar · Reintentar",
   "correction": "Corrección",
   "possibleCorrection": "Posible corrección",

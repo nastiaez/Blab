@@ -1278,6 +1278,12 @@ abstract class AppLocalizations {
   /// **'Couldn’t translate · Retry'**
   String get couldntTranslateRetry;
 
+  /// No description provided for @couldntTranslateWordRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t translate. Retry'**
+  String get couldntTranslateWordRetry;
+
   /// No description provided for @couldntCheckRetry.
   ///
   /// In en, this message translates to:

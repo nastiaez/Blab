@@ -657,6 +657,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get couldntTranslateRetry => 'Не вдалося перекласти · Повторити';
 
   @override
+  String get couldntTranslateWordRetry => 'Не вдалося перекласти. Повторити';
+
+  @override
   String get couldntCheckRetry => 'Не вдалося перевірити · Повторити';
 
   @override
