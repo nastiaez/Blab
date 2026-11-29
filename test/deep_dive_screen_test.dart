@@ -3,6 +3,7 @@ import 'package:blab/features/chat/deep_dive_screen.dart';
 import 'package:blab/features/chat/widgets/inline_correction_text.dart';
 import 'package:blab/shared/services/deep_dive_service.dart';
 import 'package:blab/shared/services/tts_service.dart';
+import 'package:blab/shared/widgets/message_status_notice.dart';
 import 'package:blab/l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,6 +43,7 @@ Widget harness({
   required FakeSpeech speech,
   bool aids = true,
   double scale = 1,
+  Locale locale = const Locale('en'),
   String source = 'Ich bing bing.',
 }) => ProviderScope(
   overrides: [
@@ -49,6 +51,7 @@ Widget harness({
     ttsServiceProvider.overrideWithValue(speech),
   ],
   child: MaterialApp(
+    locale: locale,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     builder: (context, child) => MediaQuery(
@@ -206,6 +209,90 @@ void main() {
       expect(find.text('Deep Dive'), findsOneWidget);
     },
   );
+  for (final (language, popupCopy, detailsCopy, moreDetails) in [
+    (
+      'en',
+      'Couldn’t translate. Retry',
+      'Couldn’t load details · Retry',
+      'More details',
+    ),
+    (
+      'de',
+      'Übersetzung fehlgeschlagen. Erneut versuchen',
+      'Details konnten nicht geladen werden · Erneut versuchen',
+      null,
+    ),
+    (
+      'es',
+      'No se pudo traducir. Reintentar',
+      'No se pudieron cargar los detalles · Reintentar',
+      null,
+    ),
+    (
+      'uk',
+      'Не вдалося перекласти. Повторити',
+      'Не вдалося завантажити подробиці · Повторити',
+      null,
+    ),
+  ]) {
+    testWidgets('localized word and details errors recover in $language', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(320, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final requests = <(String?, bool, String, String)>[];
+      final service = DeepDiveService(
+        viewerId: () => 'a',
+        invoke: (request) async {
+          final short = request['mode'] as String?;
+          final retry = request['retry'] == true;
+          requests.add((
+            short,
+            retry,
+            request['targetLang'] as String,
+            request['knownLang'] as String,
+          ));
+          if (!retry) throw StateError('Synthetic lookup failure');
+          return {
+            'meaning': short == 'short' ? 'Short recovery' : 'Full recovery',
+          };
+        },
+      );
+      await tester.pumpWidget(
+        harness(
+          service: service,
+          speech: FakeSpeech(),
+          locale: Locale(language),
+          scale: 2,
+        ),
+      );
+      await tester.tap(find.text('Ich'));
+      await tester.pumpAndSettle();
+      final popup = find.widgetWithText(MessageStatusNotice, popupCopy);
+      expect(popup, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(popup);
+      await tester.pumpAndSettle();
+      expect(find.text('Short recovery'), findsOneWidget);
+      final context = tester.element(find.text('Short recovery'));
+      await tester.tap(
+        find.text(moreDetails ?? AppLocalizations.of(context).moreWordDetails),
+      );
+      await tester.pumpAndSettle();
+      final details = find.widgetWithText(MessageStatusNotice, detailsCopy);
+      expect(details, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(details);
+      await tester.pumpAndSettle();
+      expect(find.text('Full recovery'), findsOneWidget);
+      expect(requests, [
+        ('short', false, 'de', 'uk'),
+        ('short', true, 'de', 'uk'),
+        (null, false, 'de', 'uk'),
+        (null, true, 'de', 'uk'),
+      ]);
+    });
+  }
   testWidgets(
     'authored edit with identical displayed text closes old explanation and ignores late completion',
     (tester) async {

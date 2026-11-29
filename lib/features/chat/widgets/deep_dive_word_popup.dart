@@ -225,7 +225,7 @@ class _DeepDiveWordPopupState extends State<DeepDiveWordPopup> {
                 SkeletonTextLine(loadingLabel: context.l10n.wordMeaningLoading),
               if (_failed)
                 MessageStatusNotice(
-                  text: context.l10n.couldntTranslateRetry,
+                  text: context.l10n.couldntTranslateWordRetry,
                   onTap: () => _load(true),
                   alignRight: false,
                 ),

@@ -110,8 +110,8 @@ void main() {
       pending.single.completeError(const DeepDiveUnavailable());
       await tester.pumpAndSettle();
       expect(find.text('Today'), findsNothing);
-      expect(find.text('Couldn’t translate · Retry'), findsOneWidget);
-      await tester.tap(find.text('Couldn’t translate · Retry'));
+      expect(find.text('Couldn’t translate. Retry'), findsOneWidget);
+      await tester.tap(find.text('Couldn’t translate. Retry'));
       await tester.pump();
       expect(find.text('Today'), findsNothing);
       pending.last.complete({'meaning': 'Сьогодні'});
@@ -166,9 +166,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final error = find.text(
-          'Übersetzung fehlgeschlagen · Erneut versuchen',
-        );
+        final error = find.text('Übersetzung fehlgeschlagen. Erneut versuchen');
         expect(error, findsOneWidget);
         expect(tester.getSize(error).width, 220);
         final paragraph = tester.renderObject<RenderParagraph>(
@@ -185,9 +183,7 @@ void main() {
           );
         }
         expect(tester.getSize(find.byType(DeepDiveWordPopup)).width, 254);
-        final retry = find.text(
-          'Übersetzung fehlgeschlagen · Erneut versuchen',
-        );
+        final retry = find.text('Übersetzung fehlgeschlagen. Erneut versuchen');
         await tester.ensureVisible(retry);
         await tester.tap(retry);
         await tester.pumpAndSettle();

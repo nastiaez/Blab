@@ -2707,3 +2707,9 @@ BLA58 22333 continuation: approved baseline now based on migrated main 6d9f074; 
 ## BLA-58 — Stop pre-generating word descriptions in Chat · 25 November 2026 ← in progress
 - Scope: US-015 / US-022 / US-046. Keep sentence translations, corrections, grammatical forms and Latin-letter readings. Deep Dive retrieves meanings when a word is selected; no history rewrite or reasoning change.
 - Done when: new Chat translation requests omit word descriptions, existing sentence behavior is preserved, and Deep Dive can still retrieve a selected word's meaning. Verify production activation separately from automated checks.
+
+## BLA-68 — Match Deep Dive word-error styling to Chats · 25 November 2026 ← in progress
+- Selected word: “Couldn’t translate. Retry” using the existing inline Chats status notice. More details keeps its accepted “Couldn’t load details · Retry” notice. Deep Dive title, audio and correction errors are unchanged.
+- Interface Language owns both notices; the viewer’s Primary Known Language still owns meanings and explanations, and the message’s Learning Language and revision still determine the learning context. No changes to lookup requests, eligibility, caches or retry behavior.
+- Done when: the selected-word error and unchanged details state are verified on Android and iOS, including retry and localized wrapping, and the selected-word update is visually reviewed.
+- Corrected Flutter preview approved for main integration on 29 November. Native Android and iOS verification remains pending; no tester release requested.

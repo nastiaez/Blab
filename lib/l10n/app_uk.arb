@@ -244,6 +244,7 @@
   "translating": "Переклад…",
   "checking": "Перевірка…",
   "couldntTranslateRetry": "Не вдалося перекласти · Повторити",
+  "couldntTranslateWordRetry": "Не вдалося перекласти. Повторити",
   "couldntCheckRetry": "Не вдалося перевірити · Повторити",
   "correction": "Виправлення",
   "possibleCorrection": "Можливе виправлення",
