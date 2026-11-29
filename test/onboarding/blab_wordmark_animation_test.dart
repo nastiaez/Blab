@@ -1,64 +1,72 @@
+import 'dart:async';
+
 import 'package:blab/features/onboarding/widgets/blab_wordmark_animation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('a has a solo beat before l joins', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: BlabWordmarkAnimation()));
-    await tester.pump(BlabWordmarkAnimation.handoffHold);
-    await tester.pump(const Duration(milliseconds: 120));
-    Opacity letterOpacity(String key) => tester.widget<Opacity>(
-      find
-          .ancestor(of: find.byKey(Key(key)), matching: find.byType(Opacity))
-          .first,
-    );
-    expect(letterOpacity('blab-l').opacity, 0);
-    expect(letterOpacity('blab-first-b').opacity, 0);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(letterOpacity('blab-l').opacity, greaterThan(0));
-  });
-
-  testWidgets('faster launch completes within 1.45 seconds without replay', (
+  testWidgets('curls wait for the real first frame before starting', (
     tester,
   ) async {
-    var completed = 0;
-    await tester.pumpWidget(
-      MaterialApp(home: BlabWordmarkAnimation(onCompleted: () => completed++)),
-    );
-    await tester.pump(const Duration(milliseconds: 0));
-    await tester.pump(const Duration(milliseconds: 790));
-    await tester.pump(const Duration(milliseconds: 16));
-    expect(completed, 1);
-    await tester.pump(const Duration(seconds: 2));
-    expect(completed, 1);
-  });
-
-  testWidgets('wordmark assembles once and reports completion', (tester) async {
-    var completionCount = 0;
+    final firstFrame = Completer<void>();
+    var completions = 0;
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: BlabWordmarkAnimation(
-              onCompleted: () => completionCount += 1,
-            ),
-          ),
+        home: BlabWordmarkAnimation(
+          startAfter: firstFrame.future,
+          onCompleted: () => completions++,
         ),
       ),
     );
-
-    expect(find.byKey(const Key('blab-a')), findsOneWidget);
-    expect(find.byKey(const Key('blab-l')), findsOneWidget);
-    expect(find.byKey(const Key('blab-first-b')), findsOneWidget);
-    expect(find.byKey(const Key('blab-last-b')), findsOneWidget);
-    expect(completionCount, 0);
-
-    await tester.pump(const Duration(milliseconds: 16));
-    await tester.pump(BlabWordmarkAnimation.handoffHold);
-    await tester.pump(BlabWordmarkAnimation.motionDuration);
-    await tester.pump(const Duration(milliseconds: 16));
-
-    expect(completionCount, 1);
-    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 3));
+    expect(completions, 0);
+    firstFrame.complete();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1711));
+    expect(completions, 1);
   });
+
+  testWidgets('1.71-second curl launch reports completion only once', (
+    tester,
+  ) async {
+    var completions = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlabWordmarkAnimation(onCompleted: () => completions++),
+      ),
+    );
+    await tester.pump();
+    expect(completions, 0);
+    await tester.pump(const Duration(milliseconds: 1709));
+    expect(completions, 0);
+    // Flutter reports completion on the first elapsed tick past the end.
+    await tester.pump(const Duration(milliseconds: 2));
+    expect(completions, 1);
+    await tester.pump(const Duration(seconds: 3));
+    expect(completions, 1);
+  });
+
+  testWidgets(
+    'static wordmark completes without waiting on motion or its start signal',
+    (tester) async {
+      final firstFrame = Completer<void>();
+      var completions = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlabWordmarkAnimation(
+            animate: false,
+            startAfter: firstFrame.future,
+            onCompleted: () => completions++,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(completions, 1);
+      expect(firstFrame.isCompleted, isFalse);
+      await tester.pump(const Duration(seconds: 3));
+      expect(completions, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
