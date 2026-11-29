@@ -92,7 +92,11 @@ class _WordmarkFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // A moving front colors only the ink that is changing.
-    final elapsed = (t * BlabWordmarkAnimation.motionDuration.inMilliseconds - 320).clamp(0.0, 1390.0);
+    final elapsed =
+        (t * BlabWordmarkAnimation.motionDuration.inMilliseconds - 320).clamp(
+          0.0,
+          1390.0,
+        );
     // Keep the opening identical; stretch only the arrow beat and final hold.
     final ms = elapsed <= 390 ? elapsed : 390 + (elapsed - 390) / 2.5;
     final front = (ms / 565).clamp(0.0, 1.0) * 1.78;
