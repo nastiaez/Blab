@@ -19,7 +19,7 @@ This is the living visual reference for Blab. Update it whenever a visual rule i
 | Error / destructive | `#C62828` | Errors, destructive actions, and warning confirmations |
 | Soft warning surface | `#F3DAD0` | Offline and recoverable warning banners |
 
-Do not introduce `#D4694A`, `#BB573B`, or `#EFEBE2` in product UI.
+Do not introduce `#D4694A`, `#BB573B`, or `#EFEBE2` in product UI. The [approved launch curl animation](https://t.me/c/3767595888/23205) is the sole exception: its moving gradient uses `#D4694A` before settling into the official black wordmark. Keep `#F88C5A` for standard brand controls; the swipe color is not a shared palette token.
 
 ## Surfaces and layout
 

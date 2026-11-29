@@ -85,13 +85,13 @@ void main() {
             (ref) async => OnboardingDestination.chats,
           ),
         ],
-        child: MediaQuery(
-          data: const MediaQueryData(disableAnimations: true),
-          child: MaterialApp(
-            theme: blabTheme,
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: OnboardingBootstrapScreen(
+        child: MaterialApp(
+          theme: blabTheme,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: OnboardingBootstrapScreen(
               onResolved: (destination) async => resolved = destination,
             ),
           ),
@@ -102,10 +102,9 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.byKey(const Key('blab-first-b')), findsOneWidget);
-    expect(find.byKey(const Key('blab-l')), findsOneWidget);
-    expect(find.byKey(const Key('blab-a')), findsOneWidget);
-    expect(find.byKey(const Key('blab-last-b')), findsOneWidget);
+    final wordmark = find.byType(BlabWordmarkAnimation);
+    expect(wordmark, findsOneWidget);
+    expect(tester.widget<BlabWordmarkAnimation>(wordmark).animate, isFalse);
     expect(resolved, OnboardingDestination.chats);
   });
 

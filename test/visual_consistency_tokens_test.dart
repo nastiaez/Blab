@@ -28,6 +28,14 @@ void main() {
       '.xml',
     ];
 
+    // The approved startup swipe uses two terracotta gradient stops. Do not
+    // exempt the whole file or any other uses of the retired palette.
+    const launchPath =
+        'lib/features/onboarding/widgets/blab_wordmark_animation.dart';
+    final approvedLaunchStops = RegExp(
+      r'colors:\s*const\s*\[\s*color\(0xffd4694a\),\s*'
+      r'color\(0xffd4694a\),\s*colors\.black\s*,?\s*\]',
+    );
     final violations = <String>[];
     for (final path in productPaths) {
       final type = FileSystemEntity.typeSync(path);
@@ -36,7 +44,10 @@ void main() {
           : <File>[File(path)];
       for (final file in files) {
         if (!textExtensions.any(file.path.endsWith)) continue;
-        final contents = file.readAsStringSync().toLowerCase();
+        var contents = file.readAsStringSync().toLowerCase();
+        if (file.path == launchPath) {
+          contents = contents.replaceFirst(approvedLaunchStops, '');
+        }
         for (final color in retiredColors) {
           if (contents.contains(color)) {
             violations.add('${file.path}: #$color');
