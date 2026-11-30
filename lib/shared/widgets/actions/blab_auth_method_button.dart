@@ -28,39 +28,58 @@ class BlabAuthMethodButton extends StatelessWidget {
   Widget build(BuildContext context) =>
       intro ? _onboarding(context) : _account(context);
   Widget _onboarding(BuildContext context) {
-    return SizedBox(
-      height: OnboardingTheme.controlHeight,
-      child: OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: OnboardingTheme.ink,
-          backgroundColor: OnboardingTheme.surface,
-          side: const BorderSide(color: OnboardingTheme.line),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(OnboardingTheme.controlRadius),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final iconSlot = loading
+        ? const SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : leading!;
+    final text = Text(
+      label,
+      textAlign: largeText ? TextAlign.center : null,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+    );
+    final button = OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: OnboardingTheme.ink,
+        backgroundColor: OnboardingTheme.surface,
+        side: const BorderSide(color: OnboardingTheme.line),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(OnboardingTheme.controlRadius),
         ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: loading
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : leading!,
-            ),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-          ],
+        padding: EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: largeText ? 12 : 0,
         ),
       ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            heightFactor: largeText ? 1 : null,
+            child: iconSlot,
+          ),
+          if (largeText)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 34),
+              child: text,
+            )
+          else
+            text,
+        ],
+      ),
     );
+    return largeText
+        ? ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: OnboardingTheme.controlHeight,
+            ),
+            child: button,
+          )
+        : SizedBox(height: OnboardingTheme.controlHeight, child: button);
   }
 
   Widget _account(BuildContext context) {

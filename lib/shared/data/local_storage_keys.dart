@@ -1,5 +1,6 @@
 const String kPrivacyTypingIndicatorsKey = 'privacy_typing_indicators';
 const String kPrivacyReadReceiptsKey = 'privacy_read_receipts';
+const String kChatDraftKeyPrefix = 'chat_draft:';
 const String kPendingSendsKeyPrefix = 'pending_sends:';
 const String kCachedChatsKeyPrefix = 'cached_chats:';
 const String kCachedProfileKeyPrefix = 'cached_profile:';
@@ -45,6 +46,9 @@ String privacyReadReceiptsStorageKey(String? userId) => userId == null
 String interfaceLanguageStorageKey(String? userId) => userId == null
     ? kGuestInterfaceLanguageKey
     : '$kAccountInterfaceLanguageKeyPrefix$userId';
+
+String chatDraftStorageKey({required String userId, required String chatId}) =>
+    '$kChatDraftKeyPrefix$userId:$chatId';
 
 String pendingSendsStorageKey({
   required String userId,

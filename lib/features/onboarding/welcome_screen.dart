@@ -31,45 +31,7 @@ class WelcomeScreen extends StatelessWidget {
           ),
           Expanded(
             child: largeText
-                ? SingleChildScrollView(
-                    physics: const ClampingScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(
-                          height: 330,
-                          child: _WelcomeIllustration(),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            OnboardingTheme.horizontalGutter + 2,
-                            34,
-                            OnboardingTheme.horizontalGutter + 2,
-                            0,
-                          ),
-                          child: Text(
-                            context.l10n.onboardingWelcomeTitle,
-                            textAlign: TextAlign.center,
-                            style: OnboardingTheme.headline.copyWith(
-                              color: OnboardingTheme.warmInk,
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            OnboardingTheme.horizontalGutter,
-                            32,
-                            OnboardingTheme.horizontalGutter,
-                            18 + MediaQuery.paddingOf(context).bottom,
-                          ),
-                          child: BlabButton.onboarding(
-                            label: context.l10n.onboardingGetStarted,
-                            onPressed: onContinue,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
+                ? _largeTextLayout(context)
                 : LayoutBuilder(
                     builder: (context, constraints) {
                       final illustrationHeight = (constraints.maxHeight * 0.53)
@@ -116,6 +78,59 @@ class WelcomeScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _largeTextLayout(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width <= 390;
+    final action = Padding(
+      padding: EdgeInsets.fromLTRB(
+        OnboardingTheme.horizontalGutter,
+        compact ? 12 : 32,
+        OnboardingTheme.horizontalGutter,
+        18 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: BlabButton.onboarding(
+        label: context.l10n.onboardingGetStarted,
+        onPressed: onContinue,
+      ),
+    );
+    final body = SingleChildScrollView(
+      physics: const ClampingScrollPhysics(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: compact ? 184 : 330,
+            child: const _WelcomeIllustration(),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              OnboardingTheme.horizontalGutter + 2,
+              compact ? 20 : 34,
+              OnboardingTheme.horizontalGutter + 2,
+              compact ? 12 : 0,
+            ),
+            child: Text(
+              context.l10n.onboardingWelcomeTitle,
+              textAlign: TextAlign.center,
+              style: OnboardingTheme.headline.copyWith(
+                color: OnboardingTheme.warmInk,
+                fontSize: compact ? 28 : null,
+              ),
+            ),
+          ),
+          if (!compact) action,
+        ],
+      ),
+    );
+    if (!compact) return body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: body),
+        action,
+      ],
     );
   }
 

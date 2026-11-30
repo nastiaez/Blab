@@ -72,6 +72,7 @@ import 'message_translation_lifecycle.dart';
 import 'widgets/anchored_message_panels.dart';
 import 'package:flutter/rendering.dart';
 import 'services/chat_image_picker.dart';
+import '../../shared/services/chat_draft_store.dart';
 import 'widgets/chat_composer_input.dart';
 import 'widgets/jump_to_latest.dart';
 import 'widgets/composer_emoji_panel.dart';
@@ -118,18 +119,35 @@ part 'widgets/composer_context_bar.dart';
 ///
 /// Live chat surface backed by Supabase. Header / messages list / input,
 /// word popups, long-press actions, and the change-language sheet.
-class ChatScreen extends ConsumerStatefulWidget {
+class ChatScreen extends ConsumerWidget {
   const ChatScreen({super.key, required this.chatId});
 
   final String chatId;
 
   @override
-  ConsumerState<ChatScreen> createState() => _ChatScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userId = ref.watch(currentUserIdProvider);
+    return _ChatView(
+      key: ValueKey((userId, chatId)),
+      chatId: chatId,
+      userId: userId,
+    );
+  }
+}
+
+class _ChatView extends ConsumerStatefulWidget {
+  const _ChatView({super.key, required this.chatId, required this.userId});
+
+  final String chatId;
+  final String? userId;
+
+  @override
+  ConsumerState<_ChatView> createState() => _ChatScreenState();
 }
 
 enum ChatModeTip { practice, normal }
 
-class _ChatScreenState extends ConsumerState<ChatScreen> {
+class _ChatScreenState extends ConsumerState<_ChatView> {
   final MentionController _input = MentionController();
   bool _mentionDismissed = false;
   final FocusNode _inputFocus = FocusNode();
@@ -192,6 +210,29 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// edit-mode being entered/exited and pre-fill / clear the text field
   /// accordingly. PRD US-019.
   String? _editingMessageId;
+  ChatDraftStore? _draftStore;
+  ChatDraft _newMessageDraft = (text: '', mentions: const []);
+  bool _draftChanged = false;
+  bool _loadingComposerText = false;
+
+  Future<void> _restoreDraft(ChatDraftStore store) async {
+    final draft = await store.read();
+    if (!mounted || _draftChanged || draft == null) return;
+    _newMessageDraft = draft;
+    if (_editingMessageId == null &&
+        ref.read(editingProvider(widget.chatId)) == null) {
+      _loadComposerText(draft);
+    }
+  }
+
+  void _loadComposerText(ChatDraft draft) {
+    _loadingComposerText = true;
+    try {
+      _input.load(draft.text, draft.mentions);
+    } finally {
+      _loadingComposerText = false;
+    }
+  }
 
   /// Last learning-language code we kicked a DB-cache prefetch for, so a
   /// rebuild doesn't fire the page query again. Cleared by closing the chat
@@ -220,7 +261,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final text = _input.text;
       final has = text.trim().isNotEmpty;
       final len = text.characters.length;
-      ref.read(typingComposerProvider(widget.chatId)).textChanged(has);
+      if (!_loadingComposerText) {
+        ref.read(typingComposerProvider(widget.chatId)).textChanged(has);
+        if (_editingMessageId == null &&
+            ref.read(editingProvider(widget.chatId)) == null &&
+            (text != _newMessageDraft.text ||
+                !listEquals(_input.mentions, _newMessageDraft.mentions))) {
+          _draftChanged = true;
+          _newMessageDraft = (text: text, mentions: _input.mentions);
+          unawaited(_draftStore?.save(_newMessageDraft));
+        }
+      }
       if (mounted) {
         setState(() {
           _hasText = has;
@@ -229,6 +280,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         });
       }
     });
+    if (widget.userId case final userId?) {
+      final store = ChatDraftStore(userId: userId, chatId: widget.chatId);
+      _draftStore = store;
+      unawaited(_restoreDraft(store));
+    }
     _scroll.addListener(_loadOlderNearTop);
     _ready = Future<void>.value();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -735,8 +791,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         await ref
             .read(chatMessagesProvider(widget.chatId).notifier)
             .editMessage(editing.id, text, mentions: _input.mentions);
-        ref.read(editingProvider(widget.chatId).notifier).clear();
-        _input.clear();
+        if (!mounted) return;
+        if (ref.read(editingProvider(widget.chatId))?.id == editing.id) {
+          ref.read(editingProvider(widget.chatId).notifier).clear();
+        }
       } catch (_) {
         if (!mounted) return;
         showAppSnack(context.l10n.couldNotEditMessage);
@@ -1488,20 +1546,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
 
     // Sync the text field with the editing target. Entering edit mode
-    // pre-fills with the original text; exiting clears.
+    // pre-fills with the original text; exiting restores the separate draft.
     if (editing?.id != _editingMessageId) {
       _editingMessageId = editing?.id;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
+        if (!mounted ||
+            ref.read(editingProvider(widget.chatId))?.id != editing?.id) {
+          return;
+        }
         if (editing != null) {
           if (_emojiPanelOpen) setState(() => _emojiPanelOpen = false);
-          _input.load(editing.originalText, editing.mentions);
-          _input.selection = TextSelection.fromPosition(
-            TextPosition(offset: _input.text.length),
-          );
+          _loadComposerText((
+            text: editing.originalText,
+            mentions: editing.mentions,
+          ));
           _inputFocus.requestFocus();
         } else {
-          _input.clear();
+          _loadComposerText(_newMessageDraft);
         }
       });
     }
