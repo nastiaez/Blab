@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:blab/features/chat/chat_screen.dart';
+import 'package:blab/features/chat/state/chat_state.dart';
 import 'package:blab/features/chat/state/message_translations_state.dart';
 import 'package:blab/features/chat/state/typing_state.dart';
 import 'package:blab/l10n/l10n.dart';
@@ -233,12 +234,16 @@ class _NoopPushTokenRepository implements PushTokenRepository {
   Future<void> unregister(String token) async {}
 }
 
-Widget _host(ChatService service, {TranslateMessageFn? translateMessage}) {
+Widget _host(
+  ChatService service, {
+  TranslateMessageFn? translateMessage,
+  String userId = 'alice',
+}) {
   return ProviderScope(
     overrides: [
       chatServiceProvider.overrideWithValue(service),
       authSessionProvider.overrideWith((ref) => Stream.value(null)),
-      currentUserIdProvider.overrideWithValue('alice'),
+      currentUserIdProvider.overrideWithValue(userId),
       fetchReadingScriptProvider.overrideWithValue(() async => 'native'),
       updateReadingScriptProvider.overrideWithValue((value) async => value),
       isOnlineProvider.overrideWithValue(false),
@@ -296,6 +301,53 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
+  testWidgets('new-message draft survives leaving, is isolated, and clears', (
+    tester,
+  ) async {
+    final service = _ReplyPreviewChatService();
+    final composer = find.byType(EditableText);
+    Future<void> open({String userId = 'alice'}) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(_host(service, userId: userId));
+      await tester.pumpAndSettle();
+    }
+
+    String text() => tester.widget<EditableText>(composer).controller.text;
+
+    await open();
+    await tester.enterText(composer, 'Unsent draft 👋');
+    await tester.pumpAndSettle();
+    await open();
+    expect(text(), 'Unsent draft 👋');
+
+    final container = ProviderScope.containerOf(tester.element(composer));
+    container.read(editingProvider('chat-1').notifier).set(service.source);
+    await tester.pumpAndSettle();
+    expect(text(), service.source.originalText);
+    await tester.enterText(composer, 'Edited message, not the draft');
+    container.read(editingProvider('chat-1').notifier).clear();
+    await tester.pumpAndSettle();
+    expect(text(), 'Unsent draft 👋');
+
+    await open(userId: 'bob');
+    expect(text(), isEmpty);
+    await open();
+    expect(text(), 'Unsent draft 👋');
+    await tester.enterText(composer, '');
+    await tester.pumpAndSettle();
+    await open();
+    expect(text(), isEmpty);
+
+    await tester.enterText(composer, 'Queue this message offline');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('composer-send-icon')));
+    await tester.pumpAndSettle();
+    expect(text(), isEmpty);
+    await open();
+    expect(text(), isEmpty);
+    expect(find.text('Queue this message offline'), findsOneWidget);
   });
 
   testWidgets('reply quote preview uses cached translation when available', (

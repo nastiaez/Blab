@@ -582,6 +582,7 @@ This document captures the full scope as prototyped across 4 phone flows.
 **Description:** As a system, I want a reasonable upper bound on message size.
 
 **Acceptance Criteria:**
+- [ ] Unsent new-message text and selected mentions stay in that conversation on this device after leaving or reopening Blab. No cross-account or cross-device restore. Sending or erasing the text clears the draft; editing a sent message does not replace it. Reply targets, photos and edits are outside this slice.
 - [ ] Hard limit: 2000 characters per message
 - [ ] Character counter appears below input at 1800+ characters, red at 2000
 - [ ] Send button disabled when over limit

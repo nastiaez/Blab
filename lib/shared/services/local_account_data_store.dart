@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 
 import '../data/local_storage_keys.dart';
+import 'chat_draft_store.dart';
 import 'local_profile_cache.dart';
 import 'blab_local_notifications.dart';
 import 'local_chat_signals_cache.dart';
@@ -22,6 +23,7 @@ class LocalAccountDataStore {
   Future<void> clearForOwner(String owner) => _clear(owner: owner);
 
   Future<void> _clear({String? owner}) async {
+    await ChatDraftStore.prepareAccountErasure(owner);
     if (owner != null) await ShortMeaningCache.clearOwner(owner);
     LocalProfileCache.invalidateAll();
     LocalChatSignalsCache.invalidateAll();
@@ -35,6 +37,7 @@ class LocalAccountDataStore {
           key.startsWith(kAccountInterfaceLanguageKeyPrefix) ||
           key.startsWith(kAccountOnboardingLanguagesKeyPrefix) ||
           key.startsWith(kPendingSendsKeyPrefix) ||
+          key.startsWith(kChatDraftKeyPrefix) ||
           key.startsWith(kCachedChatsKeyPrefix) ||
           key.startsWith(kCachedProfileKeyPrefix) ||
           key.startsWith(kCachedSignalsKeyPrefix) ||
@@ -90,6 +93,7 @@ class LocalAccountDataStore {
       kAccountInterfaceLanguageKeyPrefix,
       kAccountOnboardingLanguagesKeyPrefix,
       kPendingSendsKeyPrefix,
+      kChatDraftKeyPrefix,
       kCachedChatsKeyPrefix,
       kCachedProfileKeyPrefix,
       kCachedSignalsKeyPrefix,
