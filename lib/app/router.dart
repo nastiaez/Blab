@@ -117,9 +117,26 @@ enum AuthCallbackResolution {
 typedef AuthCallbackExchange = Future<void> Function(Uri uri);
 
 class AuthCallbackGuard {
-  final Set<int> _handled = <int>{};
+  final Map<int, AuthCallbackResolution> _handled = {};
 
-  bool claim(Uri uri) => _handled.add(uri.toString().hashCode);
+  Future<AuthCallbackResolution> resolve(
+    Uri uri, {
+    required AuthCallbackExchange exchange,
+  }) async {
+    final key = uri.toString().hashCode;
+    final previous = _handled[key];
+    if (previous != null) {
+      // A reopened rejected link should explain the failure again, without
+      // attempting to exchange its credentials a second time.
+      return previous == AuthCallbackResolution.passwordRecoveryInvalid
+          ? previous
+          : AuthCallbackResolution.none;
+    }
+    _handled[key] = AuthCallbackResolution.none;
+    final resolution = await resolveAuthCallbackUri(uri, exchange: exchange);
+    _handled[key] = resolution;
+    return resolution;
+  }
 }
 
 AuthCallbackRoute classifyAuthCallbackUri(String location) {

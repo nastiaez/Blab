@@ -54,13 +54,69 @@ void main() {
     expect(resolution, AuthCallbackResolution.none);
   });
 
-  test('the same callback URI can only claim one exchange', () {
-    final guard = AuthCallbackGuard();
-    final first = Uri.parse('blab://auth/reset?code=first');
-    final second = Uri.parse('blab://auth/reset?code=second');
+  test(
+    'reopening a rejected reset link shows the error without exchanging again',
+    () async {
+      final guard = AuthCallbackGuard();
+      final uri = Uri.parse('blab://auth/reset?code=expired');
+      var exchanges = 0;
+      Future<void> reject(Uri _) async {
+        exchanges++;
+        throw StateError('expired');
+      }
 
-    expect(guard.claim(first), isTrue);
-    expect(guard.claim(first), isFalse);
-    expect(guard.claim(second), isTrue);
+      expect(
+        await guard.resolve(uri, exchange: reject),
+        AuthCallbackResolution.passwordRecoveryInvalid,
+      );
+      expect(
+        await guard.resolve(uri, exchange: reject),
+        AuthCallbackResolution.passwordRecoveryInvalid,
+      );
+      expect(exchanges, 1);
+    },
+  );
+
+  test(
+    'ignores a duplicate during and after a successful reset exchange',
+    () async {
+      final guard = AuthCallbackGuard();
+      final uri = Uri.parse('blab://auth/reset?code=valid');
+      var exchanges = 0;
+      Future<void> exchange(Uri _) async {
+        exchanges++;
+      }
+
+      final first = guard.resolve(uri, exchange: exchange);
+      expect(
+        await guard.resolve(uri, exchange: exchange),
+        AuthCallbackResolution.none,
+      );
+      expect(await first, AuthCallbackResolution.passwordRecovery);
+      expect(
+        await guard.resolve(uri, exchange: exchange),
+        AuthCallbackResolution.none,
+      );
+      expect(exchanges, 1);
+    },
+  );
+
+  test('email-change duplicates do not exchange or route twice', () async {
+    final guard = AuthCallbackGuard();
+    final uri = Uri.parse('blab://auth/email-changed?code=valid');
+    var exchanges = 0;
+    Future<void> exchange(Uri _) async {
+      exchanges++;
+    }
+
+    expect(
+      await guard.resolve(uri, exchange: exchange),
+      AuthCallbackResolution.emailChange,
+    );
+    expect(
+      await guard.resolve(uri, exchange: exchange),
+      AuthCallbackResolution.none,
+    );
+    expect(exchanges, 1);
   });
 }

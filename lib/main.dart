@@ -312,8 +312,7 @@ Future<void> _routeInitialAuthCallback() async {
       classifyAuthCallbackUri(uri.toString()) == AuthCallbackRoute.none) {
     return;
   }
-  if (!_authCallbackGuard.claim(uri)) return;
-  final resolution = await resolveAuthCallbackUri(
+  final resolution = await _authCallbackGuard.resolve(
     uri,
     exchange: (callback) async {
       await AccountTransitionGate.run(
@@ -336,7 +335,10 @@ Future<void> _openResolvedAuthCallback(
     case AuthCallbackResolution.passwordRecovery:
       blabRouter.go('/auth/reset');
     case AuthCallbackResolution.passwordRecoveryInvalid:
-      blabRouter.go('/auth/reset-invalid');
+      if (blabRouter.routeInformationProvider.value.uri.path !=
+          '/auth/reset-invalid') {
+        blabRouter.go('/auth/reset-invalid');
+      }
     case AuthCallbackResolution.emailChange:
       try {
         await Supabase.instance.client.auth.refreshSession();
@@ -624,8 +626,7 @@ class _BlabAppState extends ConsumerState<BlabApp> with WidgetsBindingObserver {
 
   Future<void> _routeIncomingLink(Uri uri) async {
     if (classifyAuthCallbackUri(uri.toString()) != AuthCallbackRoute.none) {
-      if (!_authCallbackGuard.claim(uri)) return;
-      final resolution = await resolveAuthCallbackUri(
+      final resolution = await _authCallbackGuard.resolve(
         uri,
         exchange: (callback) async {
           await AccountTransitionGate.run(
