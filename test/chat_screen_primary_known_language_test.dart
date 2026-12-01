@@ -300,6 +300,7 @@ class _GroupUnreadService extends _PrimaryKnownLanguageChatService {
         messageText: 'Hallo Bob',
       );
 
+  static const directMessagePreview = 'See you at the café!';
   final readIds = <String>[];
 
   @override
@@ -311,8 +312,8 @@ class _GroupUnreadService extends _PrimaryKnownLanguageChatService {
       {
         'chat_id': 'other-chat',
         'partner_id': 'charlie',
-        'partner_name': 'Unread DM',
-        'last_body': 'Not opened',
+        'partner_name': 'Charlie',
+        'last_body': directMessagePreview,
         'last_at': message.sentAt
             .subtract(const Duration(minutes: 1))
             .toIso8601String(),
@@ -819,17 +820,31 @@ Future<void> runGroupUnreadJourney(
     ],
   );
   final group = find.text('QA group');
-  Finder badgeInRow(String title) => find.descendant(
-    of: find.ancestor(
-      of: find.text(title),
-      matching: find.byKey(
-        ValueKey(
-          'delete-chat-${title == 'QA group' ? 'chat-1' : 'other-chat'}',
-        ),
-      ),
-    ),
-    matching: find.byType(BlabUnreadBadge),
+  final directMessage = find.text('Charlie');
+  Finder inRow(String chatId, Finder matching) => find.descendant(
+    of: find.byKey(ValueKey('delete-chat-$chatId')),
+    matching: matching,
   );
+  void expectChatList({required bool groupUnread}) {
+    expect(
+      inRow('chat-1', find.text(service.message.originalText)),
+      findsOneWidget,
+    );
+    expect(
+      inRow('other-chat', find.text(_GroupUnreadService.directMessagePreview)),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(group).dy,
+      lessThan(tester.getTopLeft(directMessage).dy),
+    );
+    expect(
+      inRow('chat-1', find.byType(BlabUnreadBadge)),
+      groupUnread ? findsOneWidget : findsNothing,
+    );
+    expect(inRow('other-chat', find.byType(BlabUnreadBadge)), findsOneWidget);
+  }
+
   try {
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -847,8 +862,7 @@ Future<void> runGroupUnreadJourney(
       ),
     );
     await _settle(tester);
-    expect(badgeInRow('QA group'), findsOneWidget);
-    expect(badgeInRow('Unread DM'), findsOneWidget);
+    expectChatList(groupUnread: true);
     await capture?.call('01-both-unread');
     await tester.tap(group);
     await _settle(tester);
@@ -879,8 +893,7 @@ Future<void> runGroupUnreadJourney(
     await capture?.call('02-group-visible');
     router.pop();
     await _settle(tester);
-    expect(badgeInRow('QA group'), findsNothing);
-    expect(badgeInRow('Unread DM'), findsOneWidget);
+    expectChatList(groupUnread: false);
     await capture?.call('03-only-unopened-dm-unread');
   } finally {
     await tester.pumpWidget(const SizedBox.shrink());
