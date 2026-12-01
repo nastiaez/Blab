@@ -49,7 +49,8 @@ Deno.test("send-push resolves source media before constructing recipient preview
       recipient_count: 7,
     },
     validationError = false;
-  let chatError: { code: string; message: string } | null = null;
+  let metadataError: { code: string; message: string } | null = null;
+  let groupTitle: string | null = "Weekend plans";
   let sent: any[] = [], lookups: URL[] = [];
   const response = (value: unknown) => Response.json(value);
   globalThis.fetch = (async (input, init) => {
@@ -78,19 +79,17 @@ Deno.test("send-push resolves source media before constructing recipient preview
         original_body: body,
       }]);
     }
-    if (path.endsWith("/push_notification_events")) {
-      assertEquals(url.searchParams.get("id"), `eq.${eventId}`);
-      return response({ source_key: messageId });
-    }
-    if (path.endsWith("/messages")) {
+    if (path.endsWith("/rpc/get_claimed_push_message_metadata")) {
       lookups.push(url);
-      assertEquals(url.searchParams.get("id"), `eq.${messageId}`);
-      assertEquals(url.searchParams.get("chat_id"), `eq.${chatId}`);
-      return response(missingMessage ? null : { message_type: media });
-    }
-    if (path.endsWith("/chats")) {
-      if (chatError) return Response.json(chatError, { status: 400 });
-      return response({ chat_kind: "group", title: "Weekend plans" });
+      assertEquals(JSON.parse(String(init?.body)), { p_event_id: eventId });
+      if (metadataError) return Response.json(metadataError, { status: 400 });
+      return response(
+        missingMessage ? [] : [{
+          message_id: messageId,
+          message_type: media,
+          group_title: groupTitle,
+        }],
+      );
     }
     if (path.endsWith("/push_device_tokens")) {
       return response([{
@@ -227,22 +226,17 @@ Deno.test("send-push resolves source media before constructing recipient preview
       },
     );
     await t.step(
-      "legacy columns fall back but other lookup errors never send",
+      "direct chats omit group metadata and lookup errors never send",
       async () => {
         eventType = "chat_message";
         custom = true;
         platform = "android";
         previews = true;
-        for (const code of ["42703", "PGRST204"]) {
-          chatError = {
-            code,
-            message: "column chats.chat_kind does not exist",
-          };
-          assertEquals((await invoke()).status, 200);
-          assertEquals(sent.length, 1);
-          assert(!("notification" in sent[0].message));
-          assert(!JSON.stringify(sent[0]).includes("Weekend plans"));
-        }
+        groupTitle = null;
+        assertEquals((await invoke()).status, 200);
+        assertEquals(sent.length, 1);
+        assert(!("notification" in sent[0].message));
+        assert(!JSON.stringify(sent[0]).includes("Weekend plans"));
         for (
           const error of [
             { code: "42501", message: "permission denied" },
@@ -250,13 +244,14 @@ Deno.test("send-push resolves source media before constructing recipient preview
             { code: "PGRST000", message: "connection failed" },
           ]
         ) {
-          chatError = error;
+          metadataError = error;
           const result = await invoke();
           assertEquals(result.status, 500);
-          assertEquals(await result.json(), { error: "chat_lookup_failed" });
+          assertEquals(await result.json(), { error: "message_lookup_failed" });
           assertEquals(sent.length, 0);
         }
-        chatError = null;
+        metadataError = null;
+        groupTitle = "Weekend plans";
       },
     );
     await t.step(

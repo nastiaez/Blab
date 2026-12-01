@@ -203,23 +203,22 @@ Deno.serve(async (request) => {
     : undefined;
   if (claimed === undefined) return json({ status: "already_processed" });
 
+  let groupTitle: string | null = null;
   if (claimed.event_type === "chat_message") {
-    const { data: source, error: sourceError } = await supabase
-      .from("push_notification_events").select("source_key")
-      .eq("id", claimed.event_id).single();
-    if (sourceError || !source) {
-      await completeClaimedEvent(supabase, eventId, "source_lookup_failed");
-      return json({ error: "source_lookup_failed" }, 500);
-    }
-    claimed.message_id = source.source_key;
-    const { data: message, error: messageError } = await supabase
-      .from("messages").select("message_type")
-      .eq("id", source.source_key).eq("chat_id", claimed.chat_id).single();
-    if (messageError || !message) {
+    const { data: metadata, error: metadataError } = await supabase
+      .rpc("get_claimed_push_message_metadata", { p_event_id: eventId })
+      .maybeSingle<{
+        message_id: string;
+        message_type: string;
+        group_title: string | null;
+      }>();
+    if (metadataError || !metadata) {
       await completeClaimedEvent(supabase, eventId, "message_lookup_failed");
       return json({ error: "message_lookup_failed" }, 500);
     }
-    claimed.message_type = message.message_type;
+    claimed.message_id = metadata.message_id;
+    claimed.message_type = metadata.message_type;
+    groupTitle = metadata.group_title;
   }
 
   const { data: tokens, error: tokenError } = await supabase
@@ -241,31 +240,14 @@ Deno.serve(async (request) => {
   }
 
   if (
-    claimed.event_type === "chat_message" &&
-    tokens.some((d) =>
-      d.platform === "android" && d.android_custom_notifications === true &&
-      d.previews_enabled === true
+    groupTitle !== null &&
+    tokens.some((device) =>
+      device.platform === "android" &&
+      device.android_custom_notifications === true &&
+      device.previews_enabled === true
     )
   ) {
-    const { data: chat, error: chatError } = await supabase.from("chats")
-      .select(
-        "chat_kind,title",
-      ).eq("id", claimed.chat_id).maybeSingle();
-    // Production's direct-only schema predates these two optional columns.
-    // Tolerate only their explicit absence, not permission/network/query failures.
-    const legacySchema = chatError !== null &&
-      (chatError.code === "42703" || chatError.code === "PGRST204") &&
-      /(?:chat_kind|title)/.test(chatError.message);
-    if (chatError && !legacySchema) {
-      await completeClaimedEvent(supabase, eventId, "chat_lookup_failed");
-      return json({ error: "chat_lookup_failed" }, 500);
-    }
-    if (
-      !chatError && chat?.chat_kind === "group" &&
-      typeof chat.title === "string"
-    ) {
-      claimed.group_title = chat.title;
-    }
+    claimed.group_title = groupTitle;
   }
 
   let accessToken: string;
