@@ -135,21 +135,23 @@ class ChatMessageRow extends ConsumerWidget {
         canRequestTranslation || canRequestReplyTranslation
         ? ref.read(messageTranslationsProvider(chatId).notifier)
         : null;
-    final translationEntry =
-        canRequestTranslation &&
-            kSupportedLearningLanguages.contains(targetLang)
-        ? ref.read(messageTranslationsProvider(chatId))[translationEntryKey(
-            message.id,
-            targetLang,
-            translationInterfaceLanguageCode,
-          )]
-        : null;
     final readableForRead =
-        mode == ChatMode.normal ||
-        isOut ||
-        !canRequestTranslation ||
-        translationEntry is AsyncData<MessageTranslation> ||
-        translationEntry is AsyncError<MessageTranslation>;
+        !isOut &&
+        !practiceSetupRequired &&
+        (mode == ChatMode.normal ||
+            !canRequestTranslation ||
+            ref.watch(
+              messageTranslationsProvider(chatId).select((entries) {
+                final entry =
+                    entries[translationEntryKey(
+                      message.id,
+                      targetLang,
+                      translationInterfaceLanguageCode,
+                    )];
+                return entry is AsyncData<MessageTranslation> ||
+                    entry is AsyncError<MessageTranslation>;
+              }),
+            ));
     final readsNotifier = !isOut
         ? ref.read(messageReadsProvider(chatId).notifier)
         : null;
@@ -203,9 +205,26 @@ class ChatMessageRow extends ConsumerWidget {
       showOriginal: showOriginal,
     );
 
+    // A readable bubble may not move or resize when its translation finishes.
+    // Enable a separate visibility check at that point: the translation
+    // detector suppresses callbacks if the visible bounds have not changed.
+    // Keep the bubble mounted so its animation and interaction state survive.
+    if (!isOut) {
+      bubble = VisibilityDetector(
+        key: Key('msg-read-vis-${message.id}'),
+        onVisibilityChanged: readableForRead
+            ? (info) {
+                if (info.visibleFraction > 0.5) {
+                  readsNotifier!.reportVisible(message.id);
+                }
+              }
+            : null,
+        child: bubble,
+      );
+    }
+
     // Cache hydration happens by loaded page, but a live LLM request starts
-    // only when the bubble actually enters the viewport. The same visibility
-    // callback retains incoming read-receipt behavior.
+    // only when the bubble actually enters the viewport.
     if (canRequestTranslation || canRequestReplyTranslation || !isOut) {
       bubble = VisibilityDetector(
         key: Key('msg-vis-${message.id}'),
@@ -228,15 +247,6 @@ class ChatMessageRow extends ConsumerWidget {
               targetLang: replyTargetLang,
               interfaceLang: translationInterfaceLanguageCode,
             );
-          }
-          // Threshold lowered to 0.5 so partially-visible bubbles still
-          // register — bottom-of-list messages were sometimes cropped by
-          // the input bar and never crossed 0.9.
-          if (!practiceSetupRequired &&
-              !isOut &&
-              readableForRead &&
-              info.visibleFraction > 0.5) {
-            readsNotifier!.reportVisible(message.id);
           }
         },
         child: bubble,
