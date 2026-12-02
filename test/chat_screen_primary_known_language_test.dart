@@ -45,6 +45,7 @@ import 'package:blab/app/theme.dart';
 import 'package:blab/l10n/l10n.dart';
 import 'package:blab/shared/models/message.dart';
 import 'package:blab/shared/models/message_token.dart';
+import 'package:blab/shared/widgets/blab_unread_badge.dart';
 import 'package:blab/shared/models/chat.dart';
 import 'package:blab/shared/data/languages.dart';
 import 'package:blab/shared/services/chat_service.dart';
@@ -286,6 +287,50 @@ class _PrimaryKnownLanguageChatService implements ChatService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _GroupUnreadService extends _PrimaryKnownLanguageChatService {
+  _GroupUnreadService()
+    : super(
+        chatMode: 'practice',
+        partnerName: 'QA group',
+        groupAiStartedAt: DateTime.utc(2026, 8, 1),
+        messageSenderName: 'Bob',
+        messageSenderId: 'bob',
+        messageText: 'Hallo Bob',
+      );
+
+  static const directMessagePreview = 'See you at the café!';
+  final readIds = <String>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchChatList() async {
+    final rows = await super.fetchChatList();
+    final group = rows.single;
+    return [
+      {...group, 'unread_count': readIds.contains(message.id) ? 0 : 1},
+      {
+        'chat_id': 'other-chat',
+        'partner_id': 'charlie',
+        'partner_name': 'Charlie',
+        'last_body': directMessagePreview,
+        'last_at': message.sentAt
+            .subtract(const Duration(minutes: 1))
+            .toIso8601String(),
+        'last_message_id': 'other-message',
+        'unread_count': 1,
+      },
+    ];
+  }
+
+  @override
+  Future<void> markRead({
+    required String chatId,
+    required List<String> messageIds,
+    bool receiptVisible = true,
+  }) async {
+    if (chatId == 'chat-1' && receiptVisible) readIds.addAll(messageIds);
+  }
 }
 
 class _InteractionHistoryService extends _PrimaryKnownLanguageChatService {
@@ -749,8 +794,123 @@ Future<void> runDeepDiveKeyboardJourney(
   }
 }
 
+Future<void> runGroupUnreadJourney(
+  WidgetTester tester, {
+  Future<void> Function(String)? capture,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final detector = VisibilityDetectorController.instance;
+  final interval = detector.updateInterval;
+  detector.updateInterval = Duration.zero;
+  final service = _GroupUnreadService();
+  final pending = Completer<MessageTranslation>();
+  final container = _containerForHeader(
+    service,
+    isOnline: true,
+    translate: (_) => pending.future,
+  );
+  final router = GoRouter(
+    initialLocation: '/chats',
+    routes: [
+      GoRoute(path: '/chats', builder: (_, _) => const ChatsScreen()),
+      GoRoute(
+        path: '/chat/:id',
+        builder: (_, state) => ChatScreen(chatId: state.pathParameters['id']!),
+      ),
+    ],
+  );
+  final group = find.text('QA group');
+  final directMessage = find.text('Charlie');
+  Finder inRow(String chatId, Finder matching) => find.descendant(
+    of: find.byKey(ValueKey('delete-chat-$chatId')),
+    matching: matching,
+  );
+  void expectChatList({required bool groupUnread}) {
+    expect(
+      inRow('chat-1', find.text(service.message.originalText)),
+      findsOneWidget,
+    );
+    expect(
+      inRow('other-chat', find.text(_GroupUnreadService.directMessagePreview)),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(group).dy,
+      lessThan(tester.getTopLeft(directMessage).dy),
+    );
+    expect(
+      inRow('chat-1', find.byType(BlabUnreadBadge)),
+      groupUnread ? findsOneWidget : findsNothing,
+    );
+    expect(inRow('other-chat', find.byType(BlabUnreadBadge)), findsOneWidget);
+  }
+
+  try {
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: blabTheme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    expectChatList(groupUnread: true);
+    await capture?.call('01-both-unread');
+    await tester.tap(group);
+    await _settle(tester);
+    expect(find.byType(ChatScreen), findsOneWidget);
+    expect(container.read(chatModeProvider('chat-1')), ChatMode.practice);
+    expect(container.read(learningLanguageProvider('chat-1')).code, 'de');
+    final entry = container
+        .read(messageTranslationsProvider('chat-1').notifier)
+        .entryFor('msg-1', 'de', 'uk');
+    expect(entry, isA<AsyncLoading<MessageTranslation>>());
+    expect(service.readIds, isEmpty);
+    final bubble = find.byKey(const ValueKey('bubble-content-msg-1'));
+    final originalBounds = tester.getRect(bubble);
+    expect(originalBounds.isEmpty, isFalse);
+    pending.complete(
+      const MessageTranslation(
+        translation: 'Hallo Bob',
+        interfaceText: 'Hallo Bob',
+        interfaceLang: 'uk',
+        sourceLang: 'de',
+        mode: LearningAidMode.none,
+        tokens: [],
+      ),
+    );
+    await _settle(tester);
+    expect(tester.getRect(bubble), originalBounds);
+    expect(service.readIds, ['msg-1']);
+    await capture?.call('02-group-visible');
+    router.pop();
+    await _settle(tester);
+    expectChatList(groupUnread: false);
+    await capture?.call('03-only-unopened-dm-unread');
+  } finally {
+    await tester.pumpWidget(const SizedBox.shrink());
+    router.dispose();
+    container.dispose();
+    detector.updateInterval = interval;
+    await tester.pump();
+  }
+}
+
 void main() {
   setUpAll(loadMaterialTestFonts);
+
+  testWidgets(
+    'BLA-89 a stationary group bubble is read after its translation settles',
+    runGroupUnreadJourney,
+  );
 
   testWidgets(
     'Deep Dive dismisses the keyboard and retains the draft',
