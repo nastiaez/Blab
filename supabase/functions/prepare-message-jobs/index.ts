@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { workerBatchLimit } from "./contract.ts";
+import { drainTranslationPool } from "./dispatch_pool.ts";
 import { type LeasedJob, runMessageBatch } from "./single_call_worker.ts";
 
 // Supabase provides this runtime global; the standalone Deno checker does not.
@@ -43,6 +44,8 @@ Deno.serve(async (request) => {
   ) {
     return json({ error: "invalid_message_id" }, 400);
   }
+  const dispatchPool = input !== null && typeof input === "object" &&
+    "dispatchPool" in input && input.dispatchPool === true;
   const limit = workerBatchLimit(input);
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -65,6 +68,40 @@ Deno.serve(async (request) => {
         );
       },
     };
+    if (dispatchPool && !messageId) {
+      return await drainTranslationPool({
+        claim: async (limit) => {
+          const { data, error } = await boundedAdmin.rpc(
+            "claim_translation_dispatch_wave",
+            { p_limit: limit },
+          );
+          if (error || !Array.isArray(data)) {
+            throw new Error("pool_claim_failed");
+          }
+          return data as LeasedJob[];
+        },
+        run: async (jobs) => {
+          // Retain legacy source-version separation across edits without
+          // giving one message multiple simultaneous provider slots.
+          const versions = new Map<string, LeasedJob[]>();
+          for (const job of jobs) {
+            const group = versions.get(job.source_version) ?? [];
+            group.push(job);
+            versions.set(job.source_version, group);
+          }
+          for (const version of versions.values()) {
+            await runMessageBatch(
+              boundedAdmin,
+              version,
+              undefined,
+              generationDeadline,
+            );
+          }
+        },
+        canClaim: () => Date.now() < deadline - 15_000,
+        onError: () => console.error("blab_translation_pool_batch_failed"),
+      });
+    }
     while (claimed < limit && Date.now() < deadline - 15_000) {
       const { data, error } = await boundedAdmin.rpc(
         messageId

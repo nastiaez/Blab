@@ -41,6 +41,7 @@ import 'package:blab/features/chat/state/typing_state.dart';
 import 'package:blab/features/chat/state/unread_chat_state.dart';
 import 'package:blab/features/chat/widgets/message_interaction_target.dart';
 import 'package:blab/features/chat/widgets/message_text.dart';
+import 'package:blab/features/chat/widgets/mention_text.dart';
 import 'package:blab/app/theme.dart';
 import 'package:blab/l10n/l10n.dart';
 import 'package:blab/shared/models/message.dart';
@@ -904,8 +905,151 @@ Future<void> runGroupUnreadJourney(
   }
 }
 
+class _DispatchPoolDemoService extends _PrimaryKnownLanguageChatService {
+  _DispatchPoolDemoService()
+    : super(
+        chatMode: 'normal',
+        partnerName: 'Weekend plans',
+        groupAiStartedAt: DateTime.utc(2026, 8, 1),
+        messageSenderName: 'Bob',
+        messageSenderId: 'bob',
+        messageText: '@Alice, treffen wir uns um acht?',
+        messageMentions: const [
+          MessageMention(userId: 'alice', label: 'Alice', start: 0),
+        ],
+        pending: true,
+      );
+
+  static const translated = '@Alice, shall we meet at eight?';
+  final ready = StreamController<MessageTranslationChange>.broadcast();
+  @override
+  Future<CachedMessageTranslation?> fetchCachedTranslation({
+    required String messageId,
+    required String targetLang,
+    required String interfaceLang,
+  }) async => null;
+
+  @override
+  Stream<MessageTranslationChange> watchMessageTranslationChanges({
+    required String targetLang,
+    required String interfaceLang,
+  }) => ready.stream;
+
+  @override
+  Future<void> markRead({
+    required String chatId,
+    required List<String> messageIds,
+    bool receiptVisible = true,
+  }) async {}
+
+  void completeTranslation() {
+    ready.add(
+      const MessageTranslationChange(
+        messageId: 'msg-1',
+        targetLang: 'en',
+        interfaceLang: 'en',
+        translation: (
+          text: translated,
+          interfaceText: translated,
+          interfaceLang: 'en',
+          sourceLang: 'de',
+          mode: 'translation',
+          explanation: null,
+          confidence: null,
+          tokens: [
+            {
+              'blabMentionSpans': {
+                translated: [
+                  {'userId': 'alice', 'label': 'Alice', 'start': 0},
+                ],
+              },
+            },
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The production chat widgets, with a synthetic group and result event.
+Future<void> runDispatchPoolDemoJourney(
+  WidgetTester tester, {
+  Future<void> Function(String phase)? show,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final detector = VisibilityDetectorController.instance;
+  final priorInterval = detector.updateInterval;
+  detector.updateInterval = Duration.zero;
+  final service = _DispatchPoolDemoService();
+  final container = _containerForHeader(
+    service,
+    primaryKnownLanguage: 'en',
+    knownLanguages: ['en'],
+    isOnline: true,
+    mentionMembers: const [
+      {'user_id': 'bob', 'display_name': 'Bob'},
+      {'user_id': 'maya', 'display_name': 'Maya'},
+    ],
+  );
+  final bubble = find.byKey(const ValueKey('bubble-content-msg-1'));
+  Finder content(String text) => find.descendant(
+    of: bubble,
+    matching: find.byWidgetPredicate(
+      (w) =>
+          w is MentionText && w.text == text ||
+          w is Text && w.data == text ||
+          w is MessageText && w.text == text,
+    ),
+  );
+  try {
+    await tester.pumpWidget(_host(container, theme: blabTheme));
+    await _settle(tester);
+    expect(content(service.message.originalText), findsWidgets);
+    expect(content(_DispatchPoolDemoService.translated), findsNothing);
+    await show?.call('01-original');
+    service.completeTranslation();
+    await _settle(tester);
+    expect(content(_DispatchPoolDemoService.translated), findsWidgets);
+    final entry = container
+        .read(messageTranslationsProvider('chat-1').notifier)
+        .entryFor('msg-1', 'en', 'en');
+    expect(
+      entry
+          ?.value
+          ?.mentionSpans[_DispatchPoolDemoService.translated]
+          ?.single
+          .userId,
+      'alice',
+    );
+    await show?.call('02-translation-with-tag');
+    final composer = find.byType(TextField).last;
+    await tester.enterText(composer, '@Ma');
+    await _settle(tester);
+    expect(find.text('Maya'), findsOneWidget);
+    await show?.call('03-mention-picker');
+    await tester.tap(find.text('Maya'));
+    await _settle(tester);
+    final controller = tester.widget<TextField>(composer).controller!;
+    expect(controller.text, '@Maya ');
+    expect((controller as MentionController).mentions.single.userId, 'maya');
+    await show?.call('04-mention-in-draft');
+    expect(tester.takeException(), isNull);
+  } finally {
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await service.ready.close();
+    detector.updateInterval = priorInterval;
+    await tester.pump();
+  }
+}
+
 void main() {
   setUpAll(loadMaterialTestFonts);
+
+  testWidgets(
+    'dispatch demo keeps the original readable and tag intact',
+    runDispatchPoolDemoJourney,
+  );
 
   testWidgets(
     'BLA-89 a stationary group bubble is read after its translation settles',
