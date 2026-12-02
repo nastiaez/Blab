@@ -408,10 +408,14 @@ class ChatService {
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList();
     }
+    // Attachments are admitted only for image messages. Keep the lookup for
+    // unknown/legacy types and quoted images, but don't block plain text on it.
     final attachmentRows = await _fetchAttachmentsForMessages(
-      <String>{
-        ...pageRows.map((row) => row['id'] as String),
-        ...replyRows.map((row) => row['id'] as String),
+      {
+        for (final row in [...pageRows, ...replyRows])
+          if (row['message_type'] != 'text' &&
+              row['message_type'] != 'group_joined')
+            row['id'] as String,
       }.toList(),
     );
     final authors = {...pageRows, ...replyRows}
