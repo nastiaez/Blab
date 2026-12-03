@@ -31,10 +31,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.runAsync(() => precacheImage(
-        const AssetImage('assets/onboarding/reading-nook.png'),
-        tester.element(find.byType(WelcomeScreen)),
-      ));
+      await tester.runAsync(
+        () => precacheImage(
+          const AssetImage('assets/onboarding/friends-phone-cream-20461.png'),
+          tester.element(find.byType(WelcomeScreen)),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text(entry.value), findsOneWidget);
       expect(find.text('Continue'), findsNothing);

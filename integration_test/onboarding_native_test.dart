@@ -30,7 +30,7 @@ void main() {
       ).writeAsBytes(bytes);
     }
 
-    await waitFor(find.byKey(const Key('welcome-reading-nook-illustration')));
+    await waitFor(find.byKey(const Key('welcome-friends-phone-illustration')));
     await capture('01-welcome');
     await tester.tap(find.text('Get started'));
     await tester.pump(const Duration(seconds: 1));
