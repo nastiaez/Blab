@@ -4,10 +4,14 @@ import { type LeasedJob, runMessageBatch } from "./single_call_worker.ts";
 
 Deno.test("durable Practice worker sends only fresh authorized source", async (t) => {
   const oldFetch = globalThis.fetch;
-  const env = ["BLAB_TRANSLATION_PROVIDER", "OPEN_ROUTER_KEY", "BLAB_ENV"];
+  const env = [
+    "BLAB_TRANSLATION_PROVIDER",
+    "BLAB_VERCEL_AI_GATEWAY_API_KEY",
+    "BLAB_ENV",
+  ];
   const oldEnv = new Map(env.map((key) => [key, Deno.env.get(key)]));
-  Deno.env.set("BLAB_TRANSLATION_PROVIDER", "openrouter");
-  Deno.env.set("OPEN_ROUTER_KEY", "fixture-only");
+  Deno.env.set("BLAB_TRANSLATION_PROVIDER", "vercel");
+  Deno.env.set("BLAB_VERCEL_AI_GATEWAY_API_KEY", "fixture-only");
   Deno.env.set("BLAB_ENV", "local");
   const source = "Fresh synthetic author text";
   const hash = Array.from(
@@ -44,12 +48,20 @@ Deno.test("durable Practice worker sends only fresh authorized source", async (t
             globalThis.fetch = async (input, init) => {
               assertEquals(
                 String(input),
-                "https://openrouter.ai/api/v1/chat/completions",
+                "https://eu.ai-gateway.vercel.sh/v1/chat/completions",
               );
               calls++;
               assertEquals(approvals, 1);
               assertEquals(init?.redirect, "error");
               const wire = JSON.parse(String(init?.body));
+              assertEquals(
+                wire.providerOptions.gateway.zeroDataRetention,
+                true,
+              );
+              assertEquals(
+                wire.providerOptions.gateway.disallowPromptTraining,
+                true,
+              );
               assertEquals(JSON.parse(wire.messages[1].content), {
                 message: source,
               });
@@ -65,6 +77,24 @@ Deno.test("durable Practice worker sends only fresh authorized source", async (t
               return Response.json({
                 choices: [{
                   message: {
+                    provider_metadata: {
+                      gateway: {
+                        enabledZeroDataRetention: true,
+                        routing: {
+                          finalProvider: "openai",
+                          modelAttempts: [{
+                            providerAttempts: [{
+                              provider: "openai",
+                              credentialType: "system",
+                              inferenceEndpoint: {
+                                scope: "zone",
+                                geoRegion: "eu",
+                              },
+                            }],
+                          }],
+                        },
+                      },
+                    },
                     content: JSON.stringify({
                       sentences: [
                         {

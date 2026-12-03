@@ -154,6 +154,7 @@ export async function runMessageBatch(
           provider: Deno.env.get("BLAB_TRANSLATION_PROVIDER"),
           openRouterKey: Deno.env.get("OPEN_ROUTER_KEY"),
           openAiKey: Deno.env.get("OPENAI_API_KEY"),
+          vercelGatewayKey: Deno.env.get("BLAB_VERCEL_AI_GATEWAY_API_KEY"),
           openRouterModel: Deno.env.get("OPENROUTER_MODEL"),
           openAiModel: Deno.env.get("OPENAI_MODEL"),
           environment: Deno.env.get("BLAB_ENV"),
