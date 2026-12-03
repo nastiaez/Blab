@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:blab/features/chat/state/chat_state.dart';
 import 'package:blab/features/chat/state/pending_sends_state.dart';
@@ -24,6 +25,8 @@ class _FakeChatService implements ChatService {
   int photoSendCalls = 0;
   bool throwOnSend = false;
   bool loseFirstResponse = false;
+  int statementTimeouts = 0;
+  bool cancelByRequest = false;
   final List<String> attemptedIds = <String>[];
   final List<String?> attemptedReplyIds = <String?>[];
   final List<String> attemptedPhotoCaptions = <String>[];
@@ -42,6 +45,19 @@ class _FakeChatService implements ChatService {
     final id = clientMessageId ?? 'server-$sendCalls';
     attemptedIds.add(id);
     attemptedReplyIds.add(replyToId);
+    if (cancelByRequest) {
+      throw const PostgrestException(
+        message: 'canceling statement due to user request',
+        code: '57014',
+      );
+    }
+    if (statementTimeouts > 0) {
+      statementTimeouts--;
+      throw const PostgrestException(
+        message: 'canceling statement due to statement timeout',
+        code: '57014',
+      );
+    }
     if (loseFirstResponse && committedIds.add(id)) {
       throw TimeoutException('response_lost');
     }
@@ -205,6 +221,57 @@ void main() {
     expect(q.length, 1);
     expect(q.single.status, MessageStatus.delivered);
     expect(q.single.id, _id(1));
+  });
+
+  test(
+    'statement timeout resends text once with the same id and reply',
+    () async {
+      final fake = _FakeChatService()..statementTimeouts = 1;
+      final c = _container(fake, online: true);
+      addTearDown(c.dispose);
+      final reply = Message(
+        id: _id(91),
+        chatId: 'c1',
+        originalText: 'original',
+        translation: '',
+        sentAt: DateTime.utc(2026),
+        isOutgoing: false,
+        status: MessageStatus.delivered,
+      );
+      await c
+          .read(chatMessagesProvider('c1').notifier)
+          .addOutgoing('retry once', replyTo: reply);
+      expect(fake.attemptedIds, [_id(1), _id(1)]);
+      expect(fake.attemptedReplyIds, [reply.id, reply.id]);
+      expect(fake.committedIds, {_id(1)});
+      expect(_queue(c, 'c1').single.status, MessageStatus.delivered);
+    },
+  );
+
+  test(
+    'two statement timeouts result in manual retry, not a third send',
+    () async {
+      final fake = _FakeChatService()..statementTimeouts = 3;
+      final c = _container(fake, online: true);
+      addTearDown(c.dispose);
+      await c
+          .read(chatMessagesProvider('c1').notifier)
+          .addOutgoing('retry once');
+      expect(fake.attemptedIds, [_id(1), _id(1)]);
+      expect(fake.committedIds, isEmpty);
+      expect(_queue(c, 'c1').single.status, MessageStatus.failed);
+    },
+  );
+
+  test('an intentional database cancellation is not a timeout retry', () async {
+    final fake = _FakeChatService()..cancelByRequest = true;
+    final c = _container(fake, online: true);
+    addTearDown(c.dispose);
+    await c
+        .read(chatMessagesProvider('c1').notifier)
+        .addOutgoing('do not retry');
+    expect(fake.attemptedIds, [_id(1)]);
+    expect(_queue(c, 'c1').single.status, MessageStatus.failed);
   });
 
   test('online photo send upgrades to delivered image bubble', () async {

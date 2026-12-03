@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../shared/data/languages.dart';
 import '../../../shared/models/chat.dart';
@@ -533,21 +534,49 @@ class ChatNotifier extends StreamNotifier<List<Message>> {
         simulatedFailure = true;
         throw Exception('simulated_failure');
       }
-      final server = await ref
-          .read(chatServiceProvider)
-          .sendMessage(
-            chatId: chatId,
-            body: body,
-            mentions:
-                ref
-                    .read(pendingSendsProvider(chatId))
-                    .where((m) => m.id == localId)
-                    .firstOrNull
-                    ?.mentions ??
-                const [],
-            clientMessageId: localId,
-            replyToId: replyToId,
-          );
+      final actor = ref.read(currentUserIdProvider);
+      final service = ref.read(chatServiceProvider);
+      final mentions =
+          ref
+              .read(pendingSendsProvider(chatId))
+              .where((m) => m.id == localId)
+              .firstOrNull
+              ?.mentions ??
+          const <MessageMention>[];
+      Future<({String id, DateTime createdAt})> send() => service.sendMessage(
+        chatId: chatId,
+        body: body,
+        mentions: mentions,
+        clientMessageId: localId,
+        replyToId: replyToId,
+      );
+      Future<({String id, DateTime createdAt})?> sendWithRetry() async {
+        try {
+          return await send();
+        } on PostgrestException catch (error) {
+          // BLA-90: a statement timeout aborts the insert. Reuse the original
+          // idempotency key and payload once, without retrying user cancellation.
+          if (error.code != '57014' ||
+              !error.message.contains('due to statement timeout')) {
+            rethrow;
+          }
+          if (!ref.mounted ||
+              actor == null ||
+              ref.read(currentUserIdProvider) != actor ||
+              !_online ||
+              !_lifecycleAllowsQueuedSend(localId)) {
+            return null;
+          }
+          return send();
+        }
+      }
+
+      final server = await sendWithRetry();
+      if (server == null ||
+          !ref.mounted ||
+          ref.read(currentUserIdProvider) != actor) {
+        return;
+      }
       ref
           .read(pendingSendsProvider(chatId).notifier)
           .upgrade(
