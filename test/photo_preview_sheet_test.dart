@@ -76,4 +76,55 @@ void main() {
     );
     expect(imageCenter.dy, lessThan(captionTop.dy));
   });
+
+  testWidgets('camera preview closes below the system status bar', (
+    tester,
+  ) async {
+    const statusBar = 48.0;
+    final physicalTop = statusBar * tester.view.devicePixelRatio;
+    tester.view.padding = FakeViewPadding(top: physicalTop);
+    tester.view.viewPadding = FakeViewPadding(top: physicalTop);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    String? result = 'pending';
+    final draft = TextEditingController(text: 'Unsent chat draft');
+    addTearDown(draft.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: blabTheme,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Column(
+              children: [
+                TextField(controller: draft),
+                TextButton(
+                  onPressed: () async {
+                    result = await showPhotoPreviewSheet(
+                      context,
+                      PickedChatImage(
+                        bytes: _onePixelPng(),
+                        mimeType: 'image/png',
+                        fileName: 'camera.png',
+                      ),
+                      'QA Conversation',
+                    );
+                  },
+                  child: const Text('Preview'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+    final close = find.byKey(const ValueKey('photo-preview-close'));
+    expect(tester.getTopLeft(close).dy, greaterThanOrEqualTo(statusBar));
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.byType(PhotoPreviewSheet), findsNothing);
+    expect(result, isNull);
+    expect(draft.text, 'Unsent chat draft');
+  });
 }
