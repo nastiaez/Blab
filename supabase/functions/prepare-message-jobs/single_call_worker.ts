@@ -1,4 +1,7 @@
-import { dispatchGuard } from "../_shared/qa_budget.ts";
+import {
+  PRACTICE_AI_DENIED,
+  practiceDispatchGuard,
+} from "../_shared/chat_ai_dispatch.ts";
 import { withLeaseGuard } from "./lease_guard.ts";
 import { isMentionIntegrityFailure } from "../translate-message/mention_identity.ts";
 import { commitGroupViewers, commitViewers } from "./commit_viewers.ts";
@@ -65,7 +68,9 @@ export async function runMessageBatch(
           p_job_id: job.id,
           p_lease_token: job.lease_token,
           p_action: "finish",
-          p_payload: { outcome: "stale", reason: "preparation_stale" },
+          p_payload: p?.status === "consent_required"
+            ? { outcome: "stale", reason: PRACTICE_AI_DENIED }
+            : { outcome: "stale", reason: "preparation_stale" },
         });
         continue;
       }
@@ -74,6 +79,11 @@ export async function runMessageBatch(
           (v) => typeof v !== "string",
         )
       ) throw new Error("invalid_preparation");
+      if (
+        p.messageId !== job.message_id || p.sourceHash !== job.source_version
+      ) {
+        throw new Error("invalid_preparation");
+      }
       pending.push({
         job,
         viewer: {
@@ -84,7 +94,8 @@ export async function runMessageBatch(
           sourceHash: p.sourceHash as string,
           targetLang: p.targetLang as string,
           interfaceLang: p.interfaceLang as string,
-          context: p.context,
+          // Prepare strips context too; enforce again in the worker during skew.
+          context: [],
           formContext: p.formContext,
         },
       });
@@ -143,20 +154,42 @@ export async function runMessageBatch(
           provider: Deno.env.get("BLAB_TRANSLATION_PROVIDER"),
           openRouterKey: Deno.env.get("OPEN_ROUTER_KEY"),
           openAiKey: Deno.env.get("OPENAI_API_KEY"),
+          vercelGatewayKey: Deno.env.get("BLAB_VERCEL_AI_GATEWAY_API_KEY"),
           openRouterModel: Deno.env.get("OPENROUTER_MODEL"),
           openAiModel: Deno.env.get("OPENAI_MODEL"),
           environment: Deno.env.get("BLAB_ENV"),
           openRouterProviderPolicy: Deno.env.get("OPENROUTER_PROVIDER_POLICY"),
         })[0];
         if (!credential) throw new Error("missing_provider_key");
-        credential.dispatchGuard = dispatchGuard(admin.rpc.bind(admin), {
-          p_message: jobs[0].message_id,
-          p_source: jobs[0].source_version,
-          p_kind: "base",
-          p_nonce: qaNonce,
-          p_job: pending[0].job.id,
-          p_lease: pending[0].job.lease_token,
-        }, qa);
+        const source = vs[0];
+        // Bind exactly the bytes from the validated primary source, before mentions
+        // are replaced by opaque provider placeholders. No caller-supplied digest.
+        const digest = Array.from(
+          new Uint8Array(
+            await crypto.subtle.digest(
+              "SHA-256",
+              new TextEncoder().encode(source.text),
+            ),
+          ),
+          (b) => b.toString(16).padStart(2, "0"),
+        ).join("");
+        if (digest !== source.sourceHash) {
+          throw new Error("invalid_preparation");
+        }
+        const keys = new Set(vs.map((v) => v.key));
+        credential.dispatchGuard = practiceDispatchGuard(
+          admin.rpc.bind(admin),
+          source.messageId,
+          digest,
+          pending.filter(({ viewer }) => keys.has(viewer.key)).map((
+            { job },
+          ) => ({
+            id: job.id,
+            lease: job.lease_token,
+          })),
+          qaNonce,
+          qa,
+        );
         credential.backoff = backoff;
         if (signal) {
           credential.signal = signal;
@@ -314,7 +347,9 @@ export async function runMessageBatch(
         : undefined;
       const jobReason = failure ?? reason;
       const outcome = planJobOutcome({
-        status: isMentionIntegrityFailure(jobReason)
+        status: jobReason === PRACTICE_AI_DENIED
+          ? 409
+          : isMentionIntegrityFailure(jobReason)
           ? 422
           : /^provider_http_\d{3}$/.test(reason)
           ? Number(reason.slice(-3))

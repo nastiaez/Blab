@@ -18,13 +18,24 @@ void main() {
     expect(source, contains('...CORS_HEADERS'));
   });
 
-  test('provider failures expose only a bounded diagnostic code', () {
+  test('legacy translation endpoint denies AI before storing a result', () {
     final source = File(
       'supabase/functions/translate-message/index.ts',
     ).readAsStringSync();
 
-    expect(source, contains('reason: providerFailure'));
-    expect(source, contains(r'/^[a-zA-Z0-9_]+$/.test(error.message)'));
-    expect(source, isNot(contains('reason: await llm.text()')));
+    final denial = source.indexOf(
+      'if (!deterministicUnsupported && !protectedLiteral)',
+    );
+    final result = source.indexOf(
+      'const result = deterministicUnsupported',
+      denial,
+    );
+    expect(denial, isNonNegative);
+    expect(result, greaterThan(denial));
+    final deniedBranch = source.substring(denial, result);
+    expect(deniedBranch, contains('error: "translation_not_allowed"'));
+    expect(deniedBranch, contains('reason: PRACTICE_AI_DENIED'));
+    final handle = source.substring(source.indexOf('Deno.serve('));
+    expect(handle, isNot(contains('fetchChatCompletion(')));
   });
 }

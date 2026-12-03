@@ -1,3 +1,5 @@
+import 'package:blab/shared/state/chat_ai_consent.dart';
+import 'support/chat_ai_consent_fixture.dart';
 import 'dart:async';
 
 import 'package:blab/features/chat/widgets/message_text.dart';
@@ -309,6 +311,9 @@ ProviderContainer _buildContainer(
       ),
       authSessionProvider.overrideWith((ref) => Stream.value(null)),
       currentUserIdProvider.overrideWithValue('alice'),
+      chatAiConsentServiceProvider.overrideWithValue(
+        const AllowedChatAiFixture(),
+      ),
       isOnlineProvider.overrideWithValue(false),
       typingIndicatorsEnabledProvider.overrideWithValue(false),
       pushNotificationGatewayProvider.overrideWithValue(

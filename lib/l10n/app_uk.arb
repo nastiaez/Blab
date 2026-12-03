@@ -663,5 +663,19 @@
   "learningDetailsUnavailable": "Навчальна інформація недоступна",
   "audioUnavailable": "Аудіо недоступне",
   "wordMeaningLoading": "Завантаження…",
-  "couldntLoadDetailsRetry": "Не вдалося завантажити подробиці · Повторити"
+  "couldntLoadDetailsRetry": "Не вдалося завантажити подробиці · Повторити",
+  "practiceAiConsentTitle": "Дозволити ШІ в режимі практики?",
+  "practiceAiConsentBody": "Якщо ви погодитеся, Blab надсилатиме ваші повідомлення стороннім постачальникам ШІ для перекладу та виправлення. Це можна будь-коли вимкнути в налаштуваннях.",
+  "practiceAiConsentDetails": "Як Blab обробляє ваші дані",
+  "practiceAiConsentAllowAndStart": "Дозволити ШІ й почати практику",
+  "practiceAiConsentAllow": "Дозволити ШІ для практики",
+  "practiceAiConsentSetting": "ШІ для режиму практики",
+  "practiceAiConsentSettingHelp": "Дозволяє перекладати й виправляти ваші повідомлення для режиму практики.",
+  "practiceAiDetailsTitle": "Як режим практики використовує ШІ",
+  "practiceAiDetailsDataTitle": "Які дані передаються",
+  "practiceAiDetailsDataBody": "Якщо ви дозволите ШІ для режиму практики, Blab надсилатиме текст ваших повідомлень стороннім постачальникам ШІ для перекладу та виправлення.",
+  "practiceAiDetailsChoiceTitle": "Ваш вибір",
+  "practiceAiDetailsChoiceBody": "Ви можете й далі спілкуватися у звичайному режимі без цього дозволу. Вимкнути його можна будь-коли: Налаштування → Конфіденційність.",
+  "practiceAiConsentLoadError": "Не вдалося завантажити налаштування ШІ.",
+  "notNow": "Не зараз"
 }

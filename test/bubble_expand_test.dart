@@ -1,3 +1,5 @@
+import 'package:blab/shared/state/chat_ai_consent.dart';
+import 'support/chat_ai_consent_fixture.dart';
 import 'dart:convert';
 
 import 'package:blab/app/theme.dart';
@@ -315,6 +317,9 @@ ProviderContainer _buildContainer(ChatService service, {TtsService? tts}) {
       chatServiceProvider.overrideWithValue(service),
       authSessionProvider.overrideWith((ref) => Stream.value(null)),
       currentUserIdProvider.overrideWithValue('alice'),
+      chatAiConsentServiceProvider.overrideWithValue(
+        const AllowedChatAiFixture(),
+      ),
       isOnlineProvider.overrideWithValue(false),
       typingIndicatorsEnabledProvider.overrideWithValue(false),
       pushNotificationGatewayProvider.overrideWithValue(

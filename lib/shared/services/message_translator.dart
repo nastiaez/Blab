@@ -159,6 +159,7 @@ class MessageTranslationFailed implements Exception {
   MessageTranslationFailed(this.reason, {this.retryAfter});
   final String reason;
   final Duration? retryAfter;
+  bool get originalOnly => reason == 'translation_not_allowed';
   @override
   String toString() => 'MessageTranslationFailed: $reason';
 }

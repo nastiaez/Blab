@@ -672,12 +672,14 @@ class ChatService {
     String? clientMessageId,
     String? replyToId,
     List<MessageMention> mentions = const [],
+    bool requestPracticeAi = false,
   }) async {
     final payload = {
       'id': ?clientMessageId,
       'chat_id': chatId,
       'sender_id': _uid,
       'body': body,
+      if (requestPracticeAi) 'ai_practice_requested': true,
       if (mentions.isNotEmpty)
         'mentions': mentions.map((m) => m.toJson()).toList(),
       'reply_to': ?replyToId,

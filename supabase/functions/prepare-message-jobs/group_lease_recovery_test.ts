@@ -4,6 +4,8 @@ Deno.test("group generation honors invocation deadline and never commits late ou
   const reasons: string[] = [];
   let commits = 0;
   let generated = 0;
+  const providerResult = Promise.withResolvers<Record<string, never>>();
+  const providerReturned = Promise.withResolvers<void>();
   const job = {
     id: "j",
     message_id: "m",
@@ -62,10 +64,13 @@ Deno.test("group generation honors invocation deadline and never commits late ou
     [job],
     async () => {
       generated++;
-      await new Promise((r) => setTimeout(r, 80));
-      return {};
+      const result = await providerResult.promise;
+      providerReturned.resolve();
+      return result;
     },
-    performance.now() + 35,
+    // Give cold Web Crypto and scheduled renewals time to start the provider.
+    // The test, not a second wall-clock timer, controls its late completion.
+    performance.now() + 1500,
   );
   if (
     generated !== 1 || commits !== 0 ||
@@ -73,8 +78,10 @@ Deno.test("group generation honors invocation deadline and never commits late ou
   ) {
     throw Error(JSON.stringify({ generated, commits, reasons }));
   }
-  // Drain intentionally uncancellable fake provider output; no late publication.
-  await new Promise((r) => setTimeout(r, 90));
+  // Deliver intentionally uncancellable fake output after the deadline settled.
+  providerResult.resolve({});
+  await providerReturned.promise;
+  await new Promise((resolve) => setTimeout(resolve, 0));
   if (commits !== 0) throw Error("late group publication");
 });
 

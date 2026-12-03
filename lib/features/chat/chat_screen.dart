@@ -44,6 +44,7 @@ import '../../shared/services/chat_service.dart';
 import '../../shared/services/local_chat_history_cache.dart';
 import '../../shared/state/chat_list_state.dart';
 import '../../shared/state/auth_state.dart';
+import '../../shared/state/chat_ai_consent.dart';
 import '../../shared/state/connectivity_state.dart';
 import '../../shared/widgets/offline_banner.dart';
 import '../../shared/widgets/skeletons.dart';
@@ -91,6 +92,7 @@ import 'widgets/grammatical_form_chooser.dart';
 import '../../shared/state/profile_state.dart';
 import 'widgets/message_reaction_bar.dart';
 import 'widgets/mode_toggle.dart';
+import 'widgets/practice_ai_consent_sheet.dart';
 import 'widgets/chat_mode_toggle.dart';
 import 'partner_profile_page.dart';
 import 'widgets/photo_preview_sheet.dart';
@@ -361,11 +363,25 @@ class _ChatScreenState extends ConsumerState<_ChatView> {
           context.go('/chats');
           return;
         }
-        if (!previewRequest) await _showModeTipOnce(ChatModeTip.practice);
+        if (!previewRequest && ref.read(practiceAiAllowedProvider)) {
+          await _showModeTipOnce(ChatModeTip.practice);
+        }
       } finally {
         _requiredLanguageSheetVisible = false;
       }
     });
+  }
+
+  Future<bool> _confirmPractice() async {
+    if (ref.read(practiceAiAllowedProvider)) return true;
+    if (widget.userId == null) return false;
+    _inputFocus.unfocus();
+    if (_emojiPanelOpen) setState(() => _emojiPanelOpen = false);
+    final allowed = await showPracticeAiConsentSheet(
+      context,
+      onAllow: () => ref.read(chatAiConsentProvider.notifier).setPractice(true),
+    );
+    return mounted && allowed && ref.read(practiceAiAllowedProvider);
   }
 
   Future<void> _showModeTipOnce(ChatModeTip tip) async {
@@ -404,7 +420,7 @@ class _ChatScreenState extends ConsumerState<_ChatView> {
         ref.read(chatMessagesProvider(widget.chatId)).value ??
         const <Message>[];
     final known = ref.read(knownLanguagesProvider).value;
-    final mode = ref.read(chatModeProvider(widget.chatId));
+    final mode = ref.read(effectiveChatModeProvider(widget.chatId));
     final learning = ref.read(learningLanguageProvider(widget.chatId));
     final timelineValue = ref.read(chatLanguageTimelineProvider(widget.chatId));
     if (!timelineValue.hasValue && !timelineValue.hasError) return;
@@ -628,7 +644,7 @@ class _ChatScreenState extends ConsumerState<_ChatView> {
     if (_emojiPanelOpen) setState(() => _emojiPanelOpen = false);
     if (displayedText == null) {
       final known = ref.read(knownLanguagesProvider).value;
-      final mode = ref.read(chatModeProvider(widget.chatId));
+      final mode = ref.read(effectiveChatModeProvider(widget.chatId));
       final era = languageEraForMessage(
         sentAt: message.sentAt,
         timeline: parseChatLanguageTimeline(
@@ -1331,11 +1347,14 @@ class _ChatScreenState extends ConsumerState<_ChatView> {
     // so nothing gets translated against a guessed target/interface pair in
     // the meantime (a wrong pair either 404s the cache lookup or trips the
     // client's own interface-language-changed staleness check).
-    final chatMode = ref.watch(chatModeProvider(widget.chatId));
+    final chatMode = ref.watch(effectiveChatModeProvider(widget.chatId));
+    final aiAllowed = ref.watch(currentChatModeAllowsAiProvider(widget.chatId));
     final readingScript = ref.watch(readingScriptProvider);
     final knownLanguages = ref.watch(knownLanguagesProvider).value;
     final targetLang =
-        chat.needsPracticeLanguageSelection || knownLanguages == null
+        !aiAllowed ||
+            chat.needsPracticeLanguageSelection ||
+            knownLanguages == null
         ? ''
         : resolveTranslationTarget(
             mode: chatMode,
@@ -1349,7 +1368,8 @@ class _ChatScreenState extends ConsumerState<_ChatView> {
       fallbackLanguageCode: learningLang.code,
     );
     String targetForMessage(Message message) {
-      if (!chat.allowsAiFor(message.sentAt) ||
+      if (!aiAllowed ||
+          !chat.allowsAiFor(message.sentAt) ||
           chat.needsPracticeLanguageSelection ||
           knownLanguages == null) {
         return '';
@@ -1437,7 +1457,9 @@ class _ChatScreenState extends ConsumerState<_ChatView> {
     final variantTargets = <String, String>{};
     for (final message in loadedMessages) {
       void addIfEligible(Message candidate) {
-        if (!languageTimelineReady || !chat.allowsAiFor(candidate.sentAt)) {
+        if (!aiAllowed ||
+            !languageTimelineReady ||
+            !chat.allowsAiFor(candidate.sentAt)) {
           return;
         }
         // Translation begins after delivery. In particular, photo captions
@@ -1738,6 +1760,8 @@ class _ChatScreenState extends ConsumerState<_ChatView> {
                       key: _chatHeaderKey,
                       chat: chat,
                       onBeforeModeToggle: _captureModeAnchor,
+                      displayMode: chatMode,
+                      confirmPractice: _confirmPractice,
                       onModeChanged: (mode) {
                         if (mode == ChatMode.normal) {
                           unawaited(_showModeTipOnce(ChatModeTip.normal));

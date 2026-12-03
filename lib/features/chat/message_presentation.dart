@@ -105,7 +105,11 @@ MessagePresentation resolveMessagePresentation({
   final delayed =
       translation is AsyncError<MessageTranslation> &&
       translation.error is MessageTranslationPending;
-  final failed = translation is AsyncError<MessageTranslation> && !delayed;
+  final failed =
+      translation is AsyncError<MessageTranslation> &&
+      !delayed &&
+      !((translation.error is MessageTranslationFailed) &&
+          (translation.error as MessageTranslationFailed).originalOnly);
   final needsTranslation =
       mode == ChatMode.practice ||
       (resolvedSourceLang != null &&

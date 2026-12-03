@@ -10,7 +10,10 @@ select public.register_communication_ios_push_token('ios-16208-token-long-enough
 reset role;
 insert into public.messages(chat_id,sender_id,body) values(current_setting('test.chat')::uuid,'00000000-0000-4000-8000-00000000000a','Synthetic notification security message');
 select set_config('test.event',(select id::text from public.push_notification_events where chat_id=current_setting('test.chat')::uuid and event_type='chat_message' and recipient_id='00000000-0000-4000-8000-00000000000b'),true);
-update public.push_notification_events set status='processing' where id=current_setting('test.event')::uuid;
+do $$ declare v record; begin
+  select * into strict v from public.claim_push_notification_event(current_setting('test.event')::uuid);
+  assert v.event_type = 'chat_message' and v.original_body is null;
+end $$;
 do $$ begin
  assert public.validate_communication_ios_push_dispatch(current_setting('test.event')::uuid,'ios-16208-token-long-enough','epoch-16208-account-0001')->>'previews_enabled'='true';
  assert public.validate_communication_ios_push_dispatch(current_setting('test.event')::uuid,'ios-16208-token-long-enough','wrong-epoch-16208-0001') is null;
@@ -20,7 +23,11 @@ do $$ begin
 end $$;
 select set_config('request.jwt.claims','{"role":"authenticated","sub":"00000000-0000-4000-8000-00000000000a"}',true);
 update public.messages set body='Edited current preview' where chat_id=current_setting('test.chat')::uuid;
-do $$ begin assert public.validate_communication_ios_push_dispatch(current_setting('test.event')::uuid,'ios-16208-token-long-enough','epoch-16208-account-0001')->>'original_body'='Edited current preview'; end $$;
+do $$ declare v jsonb; begin
+  v := public.validate_communication_ios_push_dispatch(current_setting('test.event')::uuid,'ios-16208-token-long-enough','epoch-16208-account-0001');
+  assert (v->>'previews_enabled')::boolean;
+  assert v->'original_body' = 'null'::jsonb;
+end $$;
 select set_config('request.jwt.claims','{"role":"authenticated","sub":"00000000-0000-4000-8000-00000000000b"}',true);
 update public.push_device_tokens set previews_enabled=false where token='ios-16208-token-long-enough';
 do $$ begin assert public.validate_communication_ios_push_dispatch(current_setting('test.event')::uuid,'ios-16208-token-long-enough','epoch-16208-account-0001')->>'previews_enabled'='false'; end $$;

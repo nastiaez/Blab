@@ -39,7 +39,18 @@ do $$declare role_name text;begin
    then raise exception 'production is not default closed';end if;
 end$$;
 select blab_production.activate(repeat('a',40),'OFFLINE MOCK evidence only',array['e2111111-1111-4111-8111-111111111111'::uuid]);
+create function pg_temp.read_production_cache(rel text default repeat('a',40), v uuid default 'e2111111-1111-4111-8111-111111111111') returns jsonb language sql as $$
+ select public.read_hosted_deep_dive_cache(v,'e2555555-5555-4555-8555-555555555555',repeat('a',64),
+ (select source from e2_test_state),'en','es',1,'vocabulary',rel,true)
+$$;
 do $$declare v jsonb; l uuid;begin
+ if pg_temp.read_production_cache()->>'status' is distinct from 'miss'
+    or exists(select from public.message_learning_enrichments where viewer_id='e2111111-1111-4111-8111-111111111111')
+    or exists(select from public.translation_usage where user_id='e2111111-1111-4111-8111-111111111111')
+   then raise exception 'cache miss mutated quota or created work';end if;
+ if pg_temp.read_production_cache(repeat('b',40))->>'status' is distinct from 'forbidden'
+    or pg_temp.read_production_cache(repeat('a',40),'e2222222-2222-4222-8222-222222222222')->>'status' is distinct from 'forbidden'
+   then raise exception 'cache visibility escaped rollout/viewer';end if;
  if pg_temp.claim_production(repeat('a',64),repeat('a',40),'e2222222-2222-4222-8222-222222222222')->>'status'
    is distinct from 'forbidden' then raise exception 'unlisted viewer admitted';end if;
  if pg_temp.claim_production(repeat('a',64),repeat('b',40))->>'status'
@@ -51,9 +62,13 @@ do $$declare v jsonb; l uuid;begin
  if pg_temp.dispatch_production(gen_random_uuid()) is distinct from false then raise exception 'stale lease admitted';end if;
  if pg_temp.dispatch_production(l) is distinct from true or pg_temp.dispatch_production(l) is distinct from false
    then raise exception 'dispatch not exactly once';end if;
+ if public.finish_deep_dive_enrichment('e2111111-1111-4111-8111-111111111111',repeat('a',64),l,'{"meaning":"synthetic cache"}') is distinct from true
+    or pg_temp.read_production_cache()->'analysis'->>'meaning' is distinct from 'synthetic cache'
+   then raise exception 'authorized cache unavailable';end if;
  perform blab_production.deactivate((select id from blab_production.rollouts),'OFFLINE MOCK rollback only');
  if pg_temp.claim_production()->>'status' is distinct from 'forbidden'
    then raise exception 'deactivation ineffective';end if;
  if pg_temp.dispatch_production(l) is distinct from false then raise exception 'deactivated dispatch admitted';end if;
+ if pg_temp.read_production_cache()->>'status' is distinct from 'forbidden' then raise exception 'deactivated cache admitted';end if;
 end$$;
 rollback;

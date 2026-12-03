@@ -216,6 +216,8 @@ Deno.serve(async (request) => {
       await completeClaimedEvent(supabase, eventId, "message_lookup_failed");
       return json({ error: "message_lookup_failed" }, 500);
     }
+    // Notification previews are not consent to share the source with FCM/APNs.
+    claimed.original_body = null;
     claimed.message_id = metadata.message_id;
     claimed.message_type = metadata.message_type;
     groupTitle = metadata.group_title;
@@ -309,7 +311,7 @@ Deno.serve(async (request) => {
         iosPayload = buildCommunicationIosFcmMessage(
           {
             ...claimed,
-            original_body: validation.original_body ?? null,
+            original_body: null,
             message_type: validation.message_type ?? claimed.message_type,
             group_title: validation.group_title ?? undefined,
             recipient_count: validation.recipient_count ?? undefined,

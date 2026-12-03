@@ -73,7 +73,8 @@ export function preservesLiteralCharacters(
   );
 }
 
-export type TranslationProvider = "openrouter" | "openai";
+export const VERCEL_PRACTICE_MODEL = "openai/gpt-6-luna";
+export type TranslationProvider = "openrouter" | "openai" | "vercel";
 
 export type ProviderCredential = {
   provider: TranslationProvider;
@@ -108,12 +109,25 @@ export function providerCredentials(env: {
   provider?: string | null;
   openRouterKey?: string | null;
   openAiKey?: string | null;
+  vercelGatewayKey?: string | null;
   openRouterModel?: string | null;
   openAiModel?: string | null;
   openRouterProviderPolicy?: string | null;
   environment?: string | null;
 }): ProviderCredential[] {
   const selected = env.provider?.trim().toLowerCase();
+  if (selected === "vercel") {
+    const apiKey = env.vercelGatewayKey?.trim();
+    // Never fall back to a direct provider when the gateway was selected.
+    return apiKey
+      ? [{
+        provider: "vercel",
+        apiKey,
+        model: VERCEL_PRACTICE_MODEL,
+        useOpenRouterProviderPolicy: false,
+      }]
+      : [];
+  }
   if (selected && !["openai", "openrouter"].includes(selected)) return [];
   const providers: ProviderCredential[] = [];
   const openRouterKey = env.openRouterKey?.trim();

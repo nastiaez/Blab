@@ -138,11 +138,13 @@ void main() {
           ),
         );
         expect(claimed, hasLength(1));
-        expect(
-          claimed.single['original_body'],
-          'Original notification preview',
-        );
-        expect(claimed.single['interface_language'], 'en');
+        final delivery = claimed.single;
+        expect(delivery, containsPair('original_body', null));
+        expect(delivery['event_id'], event['id']);
+        expect(delivery['event_type'], 'chat_message');
+        expect(delivery['recipient_id'], bobId);
+        expect(delivery['chat_id'], chatId);
+        expect(delivery['interface_language'], 'en');
         expect(
           List<Map<String, dynamic>>.from(
             await admin.rpc(

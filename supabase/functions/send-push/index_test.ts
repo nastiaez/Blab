@@ -173,13 +173,20 @@ Deno.test("send-push resolves source media before constructing recipient preview
         });
       },
     );
-    await t.step("text remains authored text, not a photo", async () => {
-      previews = true;
-      media = "text";
-      body = "Hello Bob";
-      assertEquals((await invoke()).status, 200);
-      assertEquals(sent[0].message.notification.body, body);
-    });
+    await t.step(
+      "legacy FCM text notification does not disclose the source",
+      async () => {
+        previews = true;
+        media = "text";
+        body = "Synthetic private source";
+        assertEquals((await invoke()).status, 200);
+        assertEquals(
+          sent[0].message.notification.body,
+          "У вас нове повідомлення",
+        );
+        assert(!JSON.stringify(sent[0]).includes(body));
+      },
+    );
     await t.step(
       "missing or wrong-chat source never sends a photo notification",
       async () => {
@@ -208,6 +215,7 @@ Deno.test("send-push resolves source media before constructing recipient preview
         previews = true;
         assertEquals((await invoke()).status, 200);
         assert(!("notification" in sent[0].message));
+        assert(!JSON.stringify(sent[0]).includes(body));
         assertEquals(
           sent[0].message.data.androidPresentation,
           "blab_custom_v1",
@@ -266,12 +274,14 @@ Deno.test("send-push resolves source media before constructing recipient preview
         validation = {
           previews_enabled: true,
           group_title: "Actual group",
+          original_body: body,
           recipient_count: 7,
         };
         await invoke();
         assertEquals(sent[0].message.notification, undefined);
         assertEquals(sent[0].message.apns.payload.aps.alert.title, "Blab");
         assertEquals(sent[0].message.data.recipientCount, "7");
+        assert(!JSON.stringify(sent[0]).includes(body));
         assertEquals(sent[0].message.data.groupTitle, "Actual group");
         validation = { previews_enabled: false };
         await invoke();

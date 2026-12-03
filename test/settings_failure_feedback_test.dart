@@ -93,7 +93,7 @@ void main() {
         expect(tester.getTopLeft(error).dx, tester.getTopLeft(card).dx);
         expect(
           tester.getTopLeft(find.byKey(const Key('privacy-links-card'))).dy -
-              tester.getBottomLeft(error).dy,
+              tester.getBottomLeft(find.byType(InlineSettingError)).dy,
           lessThanOrEqualTo(32),
         );
         expect(

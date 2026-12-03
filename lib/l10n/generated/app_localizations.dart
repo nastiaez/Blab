@@ -3389,6 +3389,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn’t load details · Retry'**
   String get couldntLoadDetailsRetry;
+
+  /// No description provided for @practiceAiConsentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow AI for Practice Mode?'**
+  String get practiceAiConsentTitle;
+
+  /// No description provided for @practiceAiConsentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If you allow it, Blab sends messages you write to third-party AI providers for translation and corrections. You can turn this off anytime in Settings.'**
+  String get practiceAiConsentBody;
+
+  /// No description provided for @practiceAiConsentDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Learn how Blab handles your data'**
+  String get practiceAiConsentDetails;
+
+  /// No description provided for @practiceAiConsentAllowAndStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow AI and start Practice'**
+  String get practiceAiConsentAllowAndStart;
+
+  /// No description provided for @practiceAiConsentAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow AI for Practice'**
+  String get practiceAiConsentAllow;
+
+  /// No description provided for @practiceAiConsentSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'AI for Practice Mode'**
+  String get practiceAiConsentSetting;
+
+  /// No description provided for @practiceAiConsentSettingHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Allows translation and corrections of messages you write for Practice Mode.'**
+  String get practiceAiConsentSettingHelp;
+
+  /// No description provided for @practiceAiDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How Practice Mode uses AI'**
+  String get practiceAiDetailsTitle;
+
+  /// No description provided for @practiceAiDetailsDataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What’s shared'**
+  String get practiceAiDetailsDataTitle;
+
+  /// No description provided for @practiceAiDetailsDataBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If you allow AI for Practice Mode, Blab sends text from messages you write to third-party AI providers for translation and corrections.'**
+  String get practiceAiDetailsDataBody;
+
+  /// No description provided for @practiceAiDetailsChoiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your choice'**
+  String get practiceAiDetailsChoiceTitle;
+
+  /// No description provided for @practiceAiDetailsChoiceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can keep chatting in Normal without granting this permission. Turn it off anytime in Settings → Privacy.'**
+  String get practiceAiDetailsChoiceBody;
+
+  /// No description provided for @practiceAiConsentLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load your AI preference.'**
+  String get practiceAiConsentLoadError;
+
+  /// No description provided for @notNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get notNow;
 }
 
 class _AppLocalizationsDelegate

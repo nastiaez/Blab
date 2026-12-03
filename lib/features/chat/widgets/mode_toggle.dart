@@ -11,12 +11,14 @@ import 'chat_mode_toggle.dart';
 const double kNormalModeToggleWidth = 129;
 const double kPracticeModeToggleWidth = 129;
 
-class ModeToggle extends ConsumerWidget {
+class ModeToggle extends ConsumerStatefulWidget {
   const ModeToggle({
     super.key,
     required this.chatId,
     this.onBeforeToggle,
     this.onModeChanged,
+    this.confirmPractice,
+    this.displayMode,
     this.enabled = true,
     this.compact = false,
   });
@@ -25,23 +27,55 @@ class ModeToggle extends ConsumerWidget {
   final bool compact;
   final VoidCallback? onBeforeToggle;
   final ValueChanged<ChatMode>? onModeChanged;
+  final Future<bool> Function()? confirmPractice;
+  final ChatMode? displayMode;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      BlabChatModeToggle.segmented(
-        compact: compact,
-        practice: ref.watch(chatModeProvider(chatId)) == ChatMode.practice,
-        onChanged: enabled ? (_) => _toggle(context, ref) : null,
-      );
-  Future<void> _toggle(BuildContext context, WidgetRef ref) async {
-    onBeforeToggle?.call();
-    final current = ref.read(chatModeProvider(chatId));
+  ConsumerState<ModeToggle> createState() => _ModeToggleState();
+}
+
+class _ModeToggleState extends ConsumerState<ModeToggle> {
+  bool _confirming = false;
+
+  @override
+  Widget build(BuildContext context) => BlabChatModeToggle.segmented(
+    compact: widget.compact,
+    practice:
+        (widget.displayMode ?? ref.watch(chatModeProvider(widget.chatId))) ==
+        ChatMode.practice,
+    onChanged: widget.enabled ? (_) => _toggle() : null,
+  );
+
+  Future<void> _toggle() async {
+    if (_confirming) return;
+    final rawMode = chatModeProvider(widget.chatId);
+    final current = widget.displayMode ?? ref.read(rawMode);
     final next = current == ChatMode.practice
         ? ChatMode.normal
         : ChatMode.practice;
-    ref.read(chatModeResetSignalProvider(chatId).notifier).bump();
+    final confirm = widget.confirmPractice;
+    if (next == ChatMode.practice && confirm != null) {
+      _confirming = true;
+      try {
+        final allowed = await confirm();
+        if (!mounted) return;
+        if (!allowed) {
+          // Clear a remembered Practice mode too, without triggering the
+          // Normal-mode tip or changing the current conversation.
+          if (ref.read(rawMode) != ChatMode.normal) {
+            await ref.read(rawMode.notifier).set(ChatMode.normal);
+          }
+          return;
+        }
+      } finally {
+        _confirming = false;
+      }
+    }
+    widget.onBeforeToggle?.call();
+    ref.read(chatModeResetSignalProvider(widget.chatId).notifier).bump();
     dismissWordPopup();
-    final persistence = ref.read(chatModeProvider(chatId).notifier).set(next);
-    onModeChanged?.call(next);
+    final persistence = ref.read(rawMode.notifier).set(next);
+    widget.onModeChanged?.call(next);
     await persistence;
   }
 }

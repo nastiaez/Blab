@@ -12,6 +12,9 @@ import '../../shared/widgets/surfaces/blab_section_card.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/data/legal_links.dart';
 import '../../shared/state/privacy_settings.dart';
+import '../../shared/state/auth_state.dart';
+import '../../shared/state/chat_ai_consent.dart';
+import '../chat/widgets/practice_ai_consent_sheet.dart';
 import '../../shared/util/open_url.dart';
 import '../../shared/widgets/inline_setting_error.dart';
 
@@ -23,7 +26,7 @@ class PrivacyScreen extends ConsumerStatefulWidget {
   ConsumerState<PrivacyScreen> createState() => _PrivacyScreenState();
 }
 
-enum _PrivacySetting { typingIndicators, readReceipts }
+enum _PrivacySetting { typingIndicators, readReceipts, practiceAi }
 
 class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
   final Set<_PrivacySetting> _saving = {};
@@ -41,6 +44,17 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
           await ref.read(typingIndicatorsProvider.notifier).set(value);
         case _PrivacySetting.readReceipts:
           await ref.read(readReceiptsProvider.notifier).set(value);
+        case _PrivacySetting.practiceAi:
+          final notifier = ref.read(chatAiConsentProvider.notifier);
+          if (value) {
+            await showPracticeAiConsentSheet(
+              context,
+              fromPractice: false,
+              onAllow: () => notifier.setPractice(true),
+            );
+          } else {
+            await notifier.setPractice(false);
+          }
       }
       if (mounted) {
         setState(() {
@@ -71,6 +85,9 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
   Widget build(BuildContext context) {
     final typing = ref.watch(typingIndicatorsProvider);
     final read = ref.watch(readReceiptsProvider);
+    final signedIn = ref.watch(currentUserIdProvider) != null;
+    final practiceAi = signedIn ? ref.watch(chatAiConsentProvider) : null;
+    final confirmedAi = ref.watch(confirmedChatAiConsentProvider);
 
     return Scaffold(
       backgroundColor: BlabColors.appBackground,
@@ -128,7 +145,31 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                 onRetry: _saving.isEmpty ? _retryFailedSetting : null,
               ),
             ],
-            if (_failedSetting == null) const SizedBox(height: 18),
+            if (signedIn) ...[
+              const SizedBox(height: 18),
+              BlabSectionCard(
+                key: const Key('practice-ai-privacy-settings-card'),
+                children: [
+                  BlabSettingSwitchRow(
+                    label: context.l10n.practiceAiConsentSetting,
+                    caption: context.l10n.practiceAiConsentSettingHelp,
+                    value: confirmedAi?.practice ?? false,
+                    onChanged: confirmedAi != null && _saving.isEmpty
+                        ? (v) => _saveSetting(_PrivacySetting.practiceAi, v)
+                        : null,
+                  ),
+                  if (practiceAi?.hasError == true)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: InlineSettingError(
+                        text: context.l10n.practiceAiConsentLoadError,
+                        onRetry: () => ref.invalidate(chatAiConsentProvider),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 18),
             BlabSectionCard(
               key: const Key('privacy-links-card'),
               children: [

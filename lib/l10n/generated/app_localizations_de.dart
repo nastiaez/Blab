@@ -1908,4 +1908,52 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get couldntLoadDetailsRetry =>
       'Details konnten nicht geladen werden · Erneut versuchen';
+
+  @override
+  String get practiceAiConsentTitle => 'KI für den Übungsmodus erlauben?';
+
+  @override
+  String get practiceAiConsentBody =>
+      'Wenn du zustimmst, sendet Blab deine Nachrichten zur Übersetzung und Korrektur an externe KI-Anbieter. Du kannst das jederzeit in den Einstellungen deaktivieren.';
+
+  @override
+  String get practiceAiConsentDetails => 'So verarbeitet Blab deine Daten';
+
+  @override
+  String get practiceAiConsentAllowAndStart =>
+      'KI erlauben und Übungsmodus starten';
+
+  @override
+  String get practiceAiConsentAllow => 'KI für den Übungsmodus erlauben';
+
+  @override
+  String get practiceAiConsentSetting => 'KI für den Übungsmodus';
+
+  @override
+  String get practiceAiConsentSettingHelp =>
+      'Erlaubt das Übersetzen und Korrigieren deiner Nachrichten für den Übungsmodus.';
+
+  @override
+  String get practiceAiDetailsTitle => 'So nutzt der Übungsmodus KI';
+
+  @override
+  String get practiceAiDetailsDataTitle => 'Welche Daten werden geteilt?';
+
+  @override
+  String get practiceAiDetailsDataBody =>
+      'Wenn du KI für den Übungsmodus erlaubst, sendet Blab den Text deiner Nachrichten zur Übersetzung und Korrektur an externe KI-Anbieter.';
+
+  @override
+  String get practiceAiDetailsChoiceTitle => 'Deine Entscheidung';
+
+  @override
+  String get practiceAiDetailsChoiceBody =>
+      'Du kannst im normalen Modus ohne diese Erlaubnis weiterchatten. Deaktiviere sie jederzeit unter Einstellungen → Datenschutz.';
+
+  @override
+  String get practiceAiConsentLoadError =>
+      'Deine KI-Einstellung konnte nicht geladen werden.';
+
+  @override
+  String get notNow => 'Nicht jetzt';
 }

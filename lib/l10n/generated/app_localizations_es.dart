@@ -1901,4 +1901,51 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get couldntLoadDetailsRetry =>
       'No se pudieron cargar los detalles · Reintentar';
+
+  @override
+  String get practiceAiConsentTitle => '¿Permitir la IA en el modo Práctica?';
+
+  @override
+  String get practiceAiConsentBody =>
+      'Si das tu permiso, Blab envía los mensajes que escribes a proveedores de IA externos para traducirlos y corregirlos. Puedes desactivarlo en Ajustes en cualquier momento.';
+
+  @override
+  String get practiceAiConsentDetails => 'Cómo trata Blab tus datos';
+
+  @override
+  String get practiceAiConsentAllowAndStart => 'Permitir IA e iniciar Práctica';
+
+  @override
+  String get practiceAiConsentAllow => 'Permitir IA para Práctica';
+
+  @override
+  String get practiceAiConsentSetting => 'IA para el modo Práctica';
+
+  @override
+  String get practiceAiConsentSettingHelp =>
+      'Permite traducir y corregir los mensajes que escribes para el modo Práctica.';
+
+  @override
+  String get practiceAiDetailsTitle => 'Cómo usa la IA el modo Práctica';
+
+  @override
+  String get practiceAiDetailsDataTitle => 'Qué datos se comparten';
+
+  @override
+  String get practiceAiDetailsDataBody =>
+      'Si permites la IA para el modo Práctica, Blab envía el texto de los mensajes que escribes a proveedores de IA externos para traducirlo y corregirlo.';
+
+  @override
+  String get practiceAiDetailsChoiceTitle => 'Tú decides';
+
+  @override
+  String get practiceAiDetailsChoiceBody =>
+      'Puedes seguir chateando en modo Normal sin dar este permiso. Desactívalo en cualquier momento en Ajustes → Privacidad.';
+
+  @override
+  String get practiceAiConsentLoadError =>
+      'No se pudo cargar tu preferencia de IA.';
+
+  @override
+  String get notNow => 'Ahora no';
 }

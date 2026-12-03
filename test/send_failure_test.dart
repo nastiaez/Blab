@@ -18,6 +18,10 @@ import 'package:blab/shared/state/auth_state.dart';
 import 'package:blab/shared/state/chat_list_state.dart';
 import 'package:blab/shared/state/connectivity_state.dart';
 
+import 'package:blab/shared/state/chat_ai_consent.dart';
+
+import 'support/chat_ai_consent_fixture.dart';
+
 /// Fake send path. `throwOnSend` simulates a server rejection; every send
 /// is counted so tests can assert whether the network was actually hit.
 class _FakeChatService implements ChatService {
@@ -28,6 +32,7 @@ class _FakeChatService implements ChatService {
   int statementTimeouts = 0;
   bool cancelByRequest = false;
   final List<String> attemptedIds = <String>[];
+  final practiceIntents = <bool>[];
   final List<String?> attemptedReplyIds = <String?>[];
   final List<String> attemptedPhotoCaptions = <String>[];
   final Set<String> committedIds = <String>{};
@@ -37,10 +42,12 @@ class _FakeChatService implements ChatService {
     required String chatId,
     required String body,
     List<MessageMention> mentions = const [],
+    bool requestPracticeAi = false,
     String? clientMessageId,
     String? replyToId,
   }) async {
     sendCalls++;
+    practiceIntents.add(requestPracticeAi);
     if (throwOnSend) throw Exception('server_500');
     final id = clientMessageId ?? 'server-$sendCalls';
     attemptedIds.add(id);
@@ -157,6 +164,7 @@ ProviderContainer _container(
   bool? backendReachable,
   String userId = 'user-a',
   bool deleted = false,
+  bool aiAllowed = false,
 }) {
   var nextId = 0;
   final c = ProviderContainer(
@@ -165,6 +173,10 @@ ProviderContainer _container(
       chatServiceProvider.overrideWithValue(fake),
       authSessionProvider.overrideWith((ref) => Stream.value(null)),
       currentUserIdProvider.overrideWithValue(userId),
+      if (aiAllowed)
+        chatAiConsentServiceProvider.overrideWithValue(
+          const AllowedChatAiFixture(),
+        ),
       isOnlineProvider.overrideWithValue(online),
       backendReachabilityCheckProvider.overrideWithValue(
         () async => backendReachable ?? online,
@@ -182,6 +194,33 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('only a fresh online Practice send carries AI intent', () async {
+    final allowed = _FakeChatService()..statementTimeouts = 1;
+    final c = _container(allowed, online: true, aiAllowed: true);
+    addTearDown(c.dispose);
+    await c.read(chatAiConsentProvider.future);
+    expect(c.read(effectiveChatModeProvider('c1')), ChatMode.practice);
+    await c.read(chatMessagesProvider('c1').notifier).addOutgoing('Fresh');
+    expect(allowed.practiceIntents, [true, false]);
+    expect(allowed.attemptedIds.toSet(), hasLength(1));
+  });
+
+  test(
+    'remembered Practice and failed-send retry do not bypass consent',
+    () async {
+      final denied = _FakeChatService()..throwOnSend = true;
+      final c = _container(denied, online: true);
+      addTearDown(c.dispose);
+      final chat = c.read(chatMessagesProvider('c1').notifier);
+      expect(c.read(chatModeProvider('c1')), ChatMode.practice);
+      expect(c.read(effectiveChatModeProvider('c1')), ChatMode.normal);
+      await chat.addOutgoing('Original only');
+      denied.throwOnSend = false;
+      await chat.retryFailed(_queue(c, 'c1').single.id);
+      expect(denied.practiceIntents, [false, false]);
+    },
+  );
 
   test(
     'BLA-31 queued text/photo and manual retry cannot send after authoritative deletion',
@@ -509,7 +548,7 @@ void main() {
 
       // Session 2 (simulated restart): same on-disk store, now online.
       final fake2 = _FakeChatService();
-      final c2 = _container(fake2, online: true);
+      final c2 = _container(fake2, online: true, aiAllowed: true);
       addTearDown(c2.dispose);
 
       // Hydrate the queue from disk, then flush.
@@ -524,6 +563,7 @@ void main() {
       await c2.read(chatMessagesProvider('c1').notifier).flushPending();
 
       expect(fake2.sendCalls, 1);
+      expect(fake2.practiceIntents, [false]);
       expect(_queue(c2, 'c1').single.status, MessageStatus.delivered);
     },
   );
