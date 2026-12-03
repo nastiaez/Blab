@@ -898,11 +898,20 @@ class _ChatScreenState extends ConsumerState<_ChatView> {
   Future<void> _reportMessage(Message message, Chat chat) async {
     final successMessage = context.l10n.thanksReport;
     final errorMessage = context.l10n.couldNotReport;
+    final senderId = message.senderId;
+    if (senderId == null ||
+        senderId.isEmpty ||
+        message.senderAccountDeleted ||
+        message.isOutgoing ||
+        message.type == MessageType.groupJoined) {
+      showAppSnack(errorMessage);
+      return;
+    }
     final reason = await showReportReasonSheet(
       context,
       title: context.l10n.reportMessage,
     );
-    if (reason == null) return;
+    if (reason == null || !mounted) return;
     try {
       await ref
           .read(chatServiceProvider)
@@ -910,7 +919,7 @@ class _ChatScreenState extends ConsumerState<_ChatView> {
             reason: reason.wire,
             messageId: message.id,
             chatId: chat.id,
-            reportedUserId: chat.partnerId,
+            reportedUserId: senderId,
           );
       showAppSuccessSnack(
         successMessage,

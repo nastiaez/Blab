@@ -293,6 +293,39 @@ class _PrimaryKnownLanguageChatService implements ChatService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _ModerationReportService extends _PrimaryKnownLanguageChatService {
+  _ModerationReportService({required this.group, required String? senderId})
+    : super(
+        groupAiStartedAt: group ? DateTime.utc(2026, 8, 1) : null,
+        messageSenderId: senderId,
+        messageSenderName: 'Carol',
+        messageSentAt: DateTime.utc(2026, 8, 3),
+        messageText: 'Report test message',
+      );
+
+  final bool group;
+  final reports = <(String?, String?, String?, String)>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchChatList() async {
+    final chats = await super.fetchChatList();
+    if (group) chats.single['partner_id'] = null;
+    return chats;
+  }
+
+  @override
+  Future<String> reportContent({
+    required String reason,
+    String? reportedUserId,
+    String? chatId,
+    String? messageId,
+    String? details,
+  }) async {
+    reports.add((reportedUserId, chatId, messageId, reason));
+    return 'report-1';
+  }
+}
+
 class _GroupUnreadService extends _PrimaryKnownLanguageChatService {
   _GroupUnreadService()
     : super(
@@ -1196,6 +1229,54 @@ Future<void> runDispatchPoolDemoJourney(
 
 void main() {
   setUpAll(loadMaterialTestFonts);
+
+  for (final (label, group, sender, pick) in [
+    ('group author', true, 'carol', true),
+    ('DM author', false, 'bob', true),
+    ('cancel', true, 'carol', false),
+    ('missing author', true, null, false),
+  ]) {
+    testWidgets('message report: $label', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      VisibilityDetectorController.instance.updateInterval = Duration.zero;
+      final service = _ModerationReportService(group: group, senderId: sender);
+      final container = _containerForHeader(
+        service,
+        mentionMembers: [
+          {'user_id': 'bob', 'display_name': 'Bob'},
+          {'user_id': 'carol', 'display_name': 'Carol'},
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(_host(container, locale: const Locale('en')));
+      await _settle(tester);
+      final target = find.byType(MessageInteractionTarget);
+      expect(target, findsOneWidget);
+      await tester.longPress(target);
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('message-action-report')));
+      await _settle(tester);
+      final reason = find.text('Harassment or bullying');
+      if (sender == null) {
+        expect(reason, findsNothing);
+      } else {
+        expect(reason, findsOneWidget);
+        if (pick) {
+          await tester.tap(reason);
+        } else {
+          await tester.tapAt(const Offset(10, 10));
+        }
+        await _settle(tester);
+        expect(reason, findsNothing);
+      }
+      expect(
+        service.reports,
+        pick ? [(sender, 'chat-1', 'msg-1', 'harassment')] : isEmpty,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 20));
+    });
+  }
 
   testWidgets(
     'dispatch demo keeps the original readable and tag intact',
