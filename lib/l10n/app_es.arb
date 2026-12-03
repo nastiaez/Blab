@@ -663,5 +663,19 @@
   "learningDetailsUnavailable": "Información de aprendizaje no disponible",
   "audioUnavailable": "Audio no disponible",
   "wordMeaningLoading": "Cargando…",
-  "couldntLoadDetailsRetry": "No se pudieron cargar los detalles · Reintentar"
+  "couldntLoadDetailsRetry": "No se pudieron cargar los detalles · Reintentar",
+  "practiceAiConsentTitle": "¿Permitir la IA en el modo Práctica?",
+  "practiceAiConsentBody": "Si das tu permiso, Blab envía los mensajes que escribes a proveedores de IA externos para traducirlos y corregirlos. Puedes desactivarlo en Ajustes en cualquier momento.",
+  "practiceAiConsentDetails": "Cómo trata Blab tus datos",
+  "practiceAiConsentAllowAndStart": "Permitir IA e iniciar Práctica",
+  "practiceAiConsentAllow": "Permitir IA para Práctica",
+  "practiceAiConsentSetting": "IA para el modo Práctica",
+  "practiceAiConsentSettingHelp": "Permite traducir y corregir los mensajes que escribes para el modo Práctica.",
+  "practiceAiDetailsTitle": "Cómo usa la IA el modo Práctica",
+  "practiceAiDetailsDataTitle": "Qué datos se comparten",
+  "practiceAiDetailsDataBody": "Si permites la IA para el modo Práctica, Blab envía el texto de los mensajes que escribes a proveedores de IA externos para traducirlo y corregirlo.",
+  "practiceAiDetailsChoiceTitle": "Tú decides",
+  "practiceAiDetailsChoiceBody": "Puedes seguir chateando en modo Normal sin dar este permiso. Desactívalo en cualquier momento en Ajustes → Privacidad.",
+  "practiceAiConsentLoadError": "No se pudo cargar tu preferencia de IA.",
+  "notNow": "Ahora no"
 }

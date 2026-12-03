@@ -805,5 +805,19 @@
   "learningDetailsUnavailable": "Learning details unavailable",
   "audioUnavailable": "Audio unavailable",
   "wordMeaningLoading": "Loading…",
-  "couldntLoadDetailsRetry": "Couldn’t load details · Retry"
+  "couldntLoadDetailsRetry": "Couldn’t load details · Retry",
+  "practiceAiConsentTitle": "Allow AI for Practice Mode?",
+  "practiceAiConsentBody": "If you allow it, Blab sends messages you write to third-party AI providers for translation and corrections. You can turn this off anytime in Settings.",
+  "practiceAiConsentDetails": "Learn how Blab handles your data",
+  "practiceAiConsentAllowAndStart": "Allow AI and start Practice",
+  "practiceAiConsentAllow": "Allow AI for Practice",
+  "practiceAiConsentSetting": "AI for Practice Mode",
+  "practiceAiConsentSettingHelp": "Allows translation and corrections of messages you write for Practice Mode.",
+  "practiceAiDetailsTitle": "How Practice Mode uses AI",
+  "practiceAiDetailsDataTitle": "What’s shared",
+  "practiceAiDetailsDataBody": "If you allow AI for Practice Mode, Blab sends text from messages you write to third-party AI providers for translation and corrections.",
+  "practiceAiDetailsChoiceTitle": "Your choice",
+  "practiceAiDetailsChoiceBody": "You can keep chatting in Normal without granting this permission. Turn it off anytime in Settings → Privacy.",
+  "practiceAiConsentLoadError": "Couldn’t load your AI preference.",
+  "notNow": "Not now"
 }

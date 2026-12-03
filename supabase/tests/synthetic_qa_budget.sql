@@ -21,8 +21,14 @@ declare v jsonb;
 begin
 v:=public.claim_hosted_qa_deep_dive_enrichment(gen_random_uuid(),gen_random_uuid(),repeat('a',64),repeat('b',64),'en','es',1,'vocabulary',false);
 if v->>'status'<>'forbidden' then raise exception 'Deep not closed to non-QA';end if;
-if public.qa_provider_dispatch(gen_random_uuid(),repeat('b',64),'base',gen_random_uuid()) is distinct from true then raise exception 'unrelated translations changed';end if;
-if public.qa_provider_dispatch(gen_random_uuid(),repeat('b',64),'vocabulary',gen_random_uuid()) then raise exception 'unknown grant accepted';end if;
+-- The existing QA budget is now private to the consent-bound dispatcher.
+if has_function_privilege('service_role','public.qa_provider_dispatch(uuid,text,text,uuid,uuid,uuid)','execute') then
+  raise exception 'legacy provider dispatch remains reachable';
+end if;
+if public.dispatch_practice_chat_ai(gen_random_uuid(),repeat('b',64),
+     jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'lease',gen_random_uuid())), null) then
+  raise exception 'unknown practice grant accepted';
+end if;
 end $$;
 rollback;
 -- REQUIRED separate-session fixture proof: concurrent qa_reserve_worker_slot on same

@@ -213,8 +213,11 @@ class _BubbleState extends ConsumerState<MessageBubble> {
       if (measure.width > (maxWidth - 26) * .9) groupMinWidth = maxWidth;
       measure.dispose();
     }
+    final translationError = liveTranslation?.error;
     final canRetryTranslation =
-        liveTranslation is AsyncError<MessageTranslation>;
+        liveTranslation is AsyncError<MessageTranslation> &&
+        !(translationError is MessageTranslationFailed &&
+            translationError.originalOnly);
     void retryTranslation() {
       ref
           .read(messageTranslationsProvider(chatId).notifier)

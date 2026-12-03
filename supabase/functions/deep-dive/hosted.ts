@@ -64,10 +64,13 @@ export class HostedEnrichment {
     private key: string,
     private release: string = "",
     private production = false,
+    private readOnly = false,
   ) {}
   async claim(): Promise<Analysis | null> {
     const { data, error } = await this.rpc(
-      this.production
+      this.readOnly
+        ? "read_hosted_deep_dive_cache"
+        : this.production
         ? "claim_production_deep_dive_enrichment"
         : "claim_hosted_deep_dive_enrichment",
       {
@@ -79,7 +82,9 @@ export class HostedEnrichment {
         p_target: this.c.targetLang,
         p_revision: this.c.revision,
         p_kind: this.r.kind,
-        p_retry: this.r.retry === true,
+        ...(this.readOnly
+          ? { p_production: this.production }
+          : { p_retry: this.r.retry === true }),
         p_release: this.release,
       },
     );
@@ -95,6 +100,11 @@ export class HostedEnrichment {
         throw new DiveError("analysis_unavailable", 503);
       }
       return parseAnalysis(value.analysis, this.r.kind, this.r.mode);
+    }
+    if (this.readOnly) {
+      if (value.status === "miss") return null;
+      if (value.status === "forbidden") throw new DiveError("forbidden", 403);
+      throw new DiveError("analysis_unavailable", 503);
     }
     if (
       value.status === "claimed" && typeof value.lease === "string" &&

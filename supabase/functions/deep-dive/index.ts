@@ -1,15 +1,10 @@
-import { dispatchGuard, type QaRpc } from "../_shared/qa_budget.ts";
 import { enrichmentKey, HostedEnrichment, runtimeMode } from "./hosted.ts";
 import { acceptedContext, historicalEra } from "./accepted_context.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { BodyTooLarge, readBoundedBody } from "../_shared/bounded_body.ts";
-import { deepDiveProvider } from "./provider_config.ts";
-import { fetchChatCompletion } from "../translate-message/provider.ts";
 import {
-  analysisMessages,
   type Context,
   DiveError,
-  parseAnalysis,
   parseRequest,
   validateContext,
 } from "./contract.ts";
@@ -169,15 +164,8 @@ export async function handle(request: Request): Promise<Response> {
       c = acceptedContext(r, contextIdentity, legacy, "legacy");
     }
     validateContext(r, c);
-    // No new paid calls are authorized for this task. Remains off unless separately authorized.
-    if (Deno.env.get("DEEP_DIVE_ALLOW_PROVIDER") !== "true") {
-      throw new DiveError("analysis_provider_disabled", 503);
-    }
-    const messages = analysisMessages(r, c);
-    if (new TextEncoder().encode(JSON.stringify(messages)).length > 10000) {
-      throw new DiveError("invalid_request", 400);
-    }
-    let providerRpc: QaRpc | undefined;
+    // Translation/correction consent does not extend to additional analysis.
+    // Retain already-authorized hosted cache reads without constructing a prompt.
     let analysis;
     if (mode !== "local") {
       const service = Deno.env.get("BLAB_SUPABASE_SERVICE_ROLE_KEY") ||
@@ -186,7 +174,6 @@ export async function handle(request: Request): Promise<Response> {
       const admin = createClient(url, service, {
         auth: { persistSession: false, autoRefreshToken: false },
       });
-      providerRpc = async (name, args) => await admin.rpc(name, args);
       hosted = new HostedEnrichment(
         async (name, args) => await admin.rpc(name, args),
         r,
@@ -194,40 +181,11 @@ export async function handle(request: Request): Promise<Response> {
         await enrichmentKey(r, c),
         Deno.env.get("BLAB_DEEP_DIVE_RELEASE_REVISION") ?? "",
         mode === "production",
+        true,
       );
       analysis = await hosted.claim();
     }
-    if (!analysis) {
-      const credential = deepDiveProvider(
-        (name) => Deno.env.get(name),
-        mode,
-      );
-      if (!credential) {
-        throw new DiveError("analysis_provider_unavailable", 503);
-      }
-      if (providerRpc) {
-        credential.dispatchGuard = hosted
-          ? hosted.dispatch(providerRpc)
-          : dispatchGuard(providerRpc, {
-            p_message: r.messageId,
-            p_source: hash,
-            p_kind: r.kind,
-            p_nonce: null,
-          }, true);
-      }
-      const response = await fetchChatCompletion(credential, {
-        messages,
-        response_format: { type: "json_object" },
-        max_completion_tokens: r.mode === "short" ? 256 : 1600,
-      });
-      if (!response.ok) throw new DiveError("analysis_unavailable", 502);
-      const payload = await response.json();
-      analysis = parseAnalysis(
-        JSON.parse(payload.choices?.[0]?.message?.content),
-        r.kind,
-        r.mode,
-      );
-    }
+    if (!analysis) throw new DiveError("analysis_provider_disabled", 503);
     // Generation/cache access can outlive an edit, account deletion or membership change.
     const [latestMessage, latestProfile, latestMembership] = await Promise.all([
       client.from("messages").select(

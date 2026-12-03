@@ -1876,4 +1876,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get couldntLoadDetailsRetry => 'Couldn’t load details · Retry';
+
+  @override
+  String get practiceAiConsentTitle => 'Allow AI for Practice Mode?';
+
+  @override
+  String get practiceAiConsentBody =>
+      'If you allow it, Blab sends messages you write to third-party AI providers for translation and corrections. You can turn this off anytime in Settings.';
+
+  @override
+  String get practiceAiConsentDetails => 'Learn how Blab handles your data';
+
+  @override
+  String get practiceAiConsentAllowAndStart => 'Allow AI and start Practice';
+
+  @override
+  String get practiceAiConsentAllow => 'Allow AI for Practice';
+
+  @override
+  String get practiceAiConsentSetting => 'AI for Practice Mode';
+
+  @override
+  String get practiceAiConsentSettingHelp =>
+      'Allows translation and corrections of messages you write for Practice Mode.';
+
+  @override
+  String get practiceAiDetailsTitle => 'How Practice Mode uses AI';
+
+  @override
+  String get practiceAiDetailsDataTitle => 'What’s shared';
+
+  @override
+  String get practiceAiDetailsDataBody =>
+      'If you allow AI for Practice Mode, Blab sends text from messages you write to third-party AI providers for translation and corrections.';
+
+  @override
+  String get practiceAiDetailsChoiceTitle => 'Your choice';
+
+  @override
+  String get practiceAiDetailsChoiceBody =>
+      'You can keep chatting in Normal without granting this permission. Turn it off anytime in Settings → Privacy.';
+
+  @override
+  String get practiceAiConsentLoadError => 'Couldn’t load your AI preference.';
+
+  @override
+  String get notNow => 'Not now';
 }

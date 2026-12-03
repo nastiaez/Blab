@@ -1,3 +1,5 @@
+import 'package:blab/shared/state/chat_ai_consent.dart';
+import 'support/chat_ai_consent_fixture.dart';
 import 'dart:async';
 
 import 'package:blab/features/chat/chat_screen.dart';
@@ -244,6 +246,9 @@ Widget _host(
       chatServiceProvider.overrideWithValue(service),
       authSessionProvider.overrideWith((ref) => Stream.value(null)),
       currentUserIdProvider.overrideWithValue(userId),
+      chatAiConsentServiceProvider.overrideWithValue(
+        const AllowedChatAiFixture(),
+      ),
       fetchReadingScriptProvider.overrideWithValue(() async => 'native'),
       updateReadingScriptProvider.overrideWithValue((value) async => value),
       isOnlineProvider.overrideWithValue(false),

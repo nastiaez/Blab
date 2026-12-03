@@ -1,6 +1,5 @@
-import { dispatchGuard } from "../_shared/qa_budget.ts";
+import { PRACTICE_AI_DENIED } from "../_shared/chat_ai_dispatch.ts";
 import { serializeGeneration } from "./correction_provenance.ts";
-import { isMentionIntegrityFailure } from "./mention_identity.ts";
 // Server-authoritative real-chat translator. The client supplies only a
 // message ID. Postgres validates the caller and derives source text and target
 // language before quota-limited provider work begins.
@@ -37,7 +36,6 @@ import {
   parseWordMetadataRepairResult,
   preservesLiteralCharacters,
   type ProviderCredential,
-  providerCredentials,
   providerMessages,
   providerResultFailureReason,
   recognizedAbbreviationSourceLanguage,
@@ -63,7 +61,6 @@ import {
   wordMetadataNeedsRetry,
   wordMetadataRepairSystemPrompt,
 } from "./contract.ts";
-import { generateMessageOnce } from "./single_call.ts";
 import {
   cachedFormAlternatives,
   hasParticipantFormDifference,
@@ -91,17 +88,11 @@ const SUPABASE_ANON_KEY = Deno.env.get("BLAB_SUPABASE_ANON_KEY")?.trim() ||
 const SUPABASE_SERVICE_ROLE_KEY =
   Deno.env.get("BLAB_SUPABASE_SERVICE_ROLE_KEY")?.trim() ||
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const BLAB_ENV = Deno.env.get("BLAB_ENV");
-const OPEN_ROUTER_KEY = Deno.env.get("OPEN_ROUTER_KEY");
-const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-const OPENROUTER_MODEL = Deno.env.get("OPENROUTER_MODEL");
-const OPENAI_MODEL = Deno.env.get("OPENAI_MODEL");
 const OPENROUTER_SEMANTIC_REVIEW_MODEL =
   Deno.env.get("OPENROUTER_SEMANTIC_REVIEW_MODEL")?.trim() ||
   "google/gemini-2.5-flash";
 const OPENAI_SEMANTIC_REVIEW_MODEL =
   Deno.env.get("OPENAI_SEMANTIC_REVIEW_MODEL")?.trim() || "gpt-6-luna";
-const OPENROUTER_PROVIDER_POLICY = Deno.env.get("OPENROUTER_PROVIDER_POLICY");
 const CACHE_CONTRACT_VERSION = "minimal-source-anchor-v11";
 const TEXT_FIRST_DELIVERY = textFirstDeliveryEnabled(
   Deno.env.get("BLAB_TEXT_FIRST_DELIVERY"),
@@ -858,8 +849,6 @@ Deno.serve(async (req) => {
   const targetLang = prepared.targetLang;
   const interfaceLang = prepared.interfaceLang;
   const sourceHash = prepared.sourceHash;
-  const rawContext = prepared.context;
-  const rawFormContext = prepared.formContext;
   if (
     prepared.status !== "ready" ||
     typeof text !== "string" ||
@@ -870,55 +859,29 @@ Deno.serve(async (req) => {
   ) {
     return json({ error: "translation_unavailable" }, 500);
   }
-  const context: TranslationContextMessage[] = Array.isArray(rawContext)
-    ? rawContext.flatMap((entry) => {
-      if (typeof entry !== "object" || entry === null) return [];
-      const speaker = (entry as Record<string, unknown>).speaker;
-      const contextText = (entry as Record<string, unknown>).text;
-      const contextSourceLang = (entry as Record<string, unknown>).sourceLang;
-      return (speaker === "viewer" || speaker === "partner") &&
-          typeof contextText === "string" && contextText.trim().length > 0
-        ? [{
-          speaker,
-          text: contextText,
-          isReply: (entry as Record<string, unknown>).isReply === true,
-          sourceLang: typeof contextSourceLang === "string" &&
-              (contextSourceLang in LANG_NAMES ||
-                contextSourceLang === "other")
-            ? contextSourceLang
-            : null,
-        }]
-        : [];
-    })
-    : [];
-  const formContext = formContextFrom(rawFormContext);
   const protectedLiteral = isProtectedLiteralMessage(text);
   const deterministicUnsupported = unsupportedSourceScript(text);
-  const providerKeys = deterministicUnsupported || protectedLiteral
-    ? []
-    : providerCredentials({
-      provider: Deno.env.get("BLAB_TRANSLATION_PROVIDER"),
-      openRouterKey: OPEN_ROUTER_KEY,
-      openAiKey: OPENAI_API_KEY,
-      openRouterModel: OPENROUTER_MODEL,
-      openAiModel: OPENAI_MODEL,
-      openRouterProviderPolicy: OPENROUTER_PROVIDER_POLICY,
-      environment: BLAB_ENV,
-    }).map((credential) => ({
-      ...credential,
-      deadlineMs: performance.now() + 8000,
-      backoff: { untilMs: 0 },
-    }));
-  if (
-    !deterministicUnsupported && !protectedLiteral && providerKeys.length === 0
-  ) {
-    console.error("translation provider key is missing");
-    return json({ error: "translation_unavailable" }, 500);
+  // Cached and deterministic responses require no external processing. Legacy
+  // requests may not generate: only the consent-bound durable worker can do so.
+  if (!deterministicUnsupported && !protectedLiteral) {
+    if (!isWorker && typeof prepared.attemptId === "string") {
+      const denied = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      await denied.from("message_translation_attempts").update({
+        status: "failed",
+      })
+        .eq("id", prepared.attemptId);
+    }
+    return json({
+      error: "translation_not_allowed",
+      reason: PRACTICE_AI_DENIED,
+    }, 403);
   }
 
-  let result: ReturnType<typeof parseProviderResult> = deterministicUnsupported
+  const result = deterministicUnsupported
     ? {
-      mode: "translation",
+      mode: "translation" as const,
       sourceLang: "other",
       translation: text,
       interfaceText: text,
@@ -927,9 +890,8 @@ Deno.serve(async (req) => {
       tokens: [],
       formAlternatives: null,
     }
-    : protectedLiteral
-    ? {
-      mode: "none",
+    : {
+      mode: "none" as const,
       sourceLang: targetLang,
       translation: text,
       interfaceText: text,
@@ -937,92 +899,14 @@ Deno.serve(async (req) => {
       confidence: null,
       tokens: [],
       formAlternatives: null,
-    }
-    : null;
-  let providerFailure = "unknown";
+    };
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  for (const credential of providerKeys) {
-    credential.dispatchGuard = dispatchGuard(
-      async (name, args) => await admin.rpc(name, args),
-      {
-        p_message: messageId,
-        p_source: sourceHash,
-        p_kind: "direct",
-        p_nonce: null,
-      },
-      false,
-    );
-  }
-  if (result === null) {
-    const mentionRow = await admin.from("messages").select("body,mentions").eq(
-      "id",
-      messageId,
-    ).single();
-    if (mentionRow.error || mentionRow.data.body.trim() !== text) {
-      return json({ error: "translation_stale" }, 409);
-    }
-    prepared.mentions = mentionRow.data.mentions ?? [];
-    try {
-      const generated = await generateMessageOnce([{
-        key: "v0",
-        messageId,
-        text,
-        mentions: prepared.mentions,
-        sourceHash,
-        targetLang,
-        interfaceLang,
-        context,
-        formContext,
-      }], { ...providerKeys[0], deadlineMs: performance.now() + 20000 });
-      result = generated.v0;
-    } catch (error) {
-      providerFailure =
-        error instanceof Error && /^[a-zA-Z0-9_]+$/.test(error.message)
-          ? error.message
-          : "single_call_failed";
-    }
-  }
-  if (result === null) {
-    if (!isWorker && typeof prepared.attemptId === "string") {
-      const saved = await admin.from("message_translation_attempts")
-        .update({ status: "failed" }).eq("id", prepared.attemptId);
-      if (saved.error) console.error("translation failure persistence failed");
-    }
-    console.error("translation provider failed after retry", {
-      reason: providerFailure,
-    });
-    const retryAfter = Math.max(
-      0,
-      ...providerKeys.map((key) =>
-        Math.ceil(((key.backoff?.untilMs ?? 0) - Date.now()) / 1000)
-      ),
-    );
-    return json(
-      {
-        error: isWorker ? "translation_unavailable" : "preparation_failed",
-        reason: providerFailure,
-      },
-      isMentionIntegrityFailure(providerFailure)
-        ? 422
-        : retryAfter > 0
-        ? 429
-        : 502,
-      retryAfter > 0 ? { "Retry-After": String(retryAfter) } : {},
-    );
-  }
 
   const storedResult = serializeGeneration(result);
   if (TEXT_FIRST_DELIVERY) {
     const { tokens: _tokens, ...readable } = storedResult;
-    if (readable.formAlternatives) {
-      readable.formAlternatives = {
-        ...readable.formAlternatives,
-        feminineTokens: [],
-        masculineTokens: [],
-      };
-    }
     const published = isWorker
       ? await admin.rpc("leased_translation_action", {
         p_job_id: internalJobId,

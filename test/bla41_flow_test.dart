@@ -1,4 +1,6 @@
 // ignore_for_file: unused_import, unused_element, unused_element_parameter, prefer_interpolation_to_compose_strings, curly_braces_in_flow_control_structures
+import 'package:blab/shared/state/chat_ai_consent.dart';
+import 'support/chat_ai_consent_fixture.dart';
 import 'package:blab/features/invite/test_access_gate.dart';
 import 'package:blab/features/auth/auth_screen.dart';
 import 'package:blab/features/onboarding/onboarding_bootstrap_screen.dart';
@@ -411,6 +413,9 @@ ProviderContainer _containerForHeader(
       ),
       authSessionProvider.overrideWith((ref) => Stream.value(null)),
       currentUserIdProvider.overrideWithValue('alice'),
+      chatAiConsentServiceProvider.overrideWithValue(
+        const AllowedChatAiFixture(),
+      ),
       isOnlineProvider.overrideWithValue(isOnline),
       onlineProvider.overrideWith((_) => Stream.value(isOnline)),
       if (accessCheck != null)

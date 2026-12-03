@@ -311,6 +311,7 @@ class StreamBackedChatService extends ChatService {
     String? clientMessageId,
     String? replyToId,
     List<MessageMention> mentions = const [],
+    bool requestPracticeAi = false,
   }) async {
     if (!await _isStream(chatId)) {
       return super.sendMessage(
@@ -319,8 +320,11 @@ class StreamBackedChatService extends ChatService {
         clientMessageId: clientMessageId,
         replyToId: replyToId,
         mentions: mentions,
+        requestPracticeAi: requestPracticeAi,
       );
     }
+    // Stream-imported rows do not have a canonical author grant. They keep
+    // original text until the server can bind intent to that transport too.
     final id = clientMessageId ?? const Uuid().v4();
     final result = await _command(
       chatId: chatId,

@@ -1,4 +1,5 @@
 import 'helpers/material_test_fonts.dart';
+import 'support/chat_ai_consent_fixture.dart';
 import 'package:flutter/rendering.dart';
 import 'package:blab/shared/models/message_mention.dart';
 import 'package:blab/features/chat/mention_controller.dart';
@@ -55,6 +56,8 @@ import 'package:blab/shared/services/profile_service.dart';
 import 'package:blab/shared/services/push_notification_gateway.dart';
 import 'package:blab/shared/services/push_token_repository.dart';
 import 'package:blab/shared/state/auth_state.dart';
+import 'package:blab/shared/state/chat_ai_consent.dart';
+import 'package:blab/features/profile/privacy_screen.dart';
 import 'package:blab/shared/state/chat_list_state.dart';
 import 'package:blab/shared/state/connectivity_state.dart';
 import 'package:blab/shared/state/privacy_settings.dart';
@@ -467,6 +470,7 @@ Widget _host(
   return UncontrolledProviderScope(
     container: container,
     child: MaterialApp(
+      debugShowCheckedModeBanner: false,
       locale: locale,
       theme: theme,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -518,6 +522,7 @@ ProviderContainer _containerForHeader(
   Future<Map<String, dynamic>> Function()? accessCheck,
   EmailAuthAction? emailAuth,
   Future<OnboardingDestination> Function()? resolveDestination,
+  ChatAiConsentService? chatAiService,
 }) {
   return ProviderContainer(
     overrides: [
@@ -535,6 +540,12 @@ ProviderContainer _containerForHeader(
       ),
       authSessionProvider.overrideWith((ref) => Stream.value(null)),
       currentUserIdProvider.overrideWithValue('alice'),
+      chatAiConsentServiceProvider.overrideWithValue(
+        chatAiService ??
+            _MemoryAiConsent(
+              const ChatAiConsent(practice: true, translation: true),
+            ),
+      ),
       isOnlineProvider.overrideWithValue(isOnline),
       onlineProvider.overrideWith((_) => Stream.value(isOnline)),
       if (accessCheck != null)
@@ -571,6 +582,146 @@ ProviderContainer _containerForHeader(
       ),
     ],
   );
+}
+
+class _MemoryAiConsent implements ChatAiConsentService {
+  _MemoryAiConsent(this.value);
+  ChatAiConsent value;
+  final writes = <bool>[];
+  bool failNextWrite = false;
+
+  @override
+  Future<ChatAiConsent> read(String userId) async => value;
+
+  @override
+  Future<ChatAiConsent> setPractice(String userId, bool allowed) async {
+    writes.add(allowed);
+    if (failNextWrite) {
+      failNextWrite = false;
+      throw StateError('synthetic consent failure');
+    }
+    return value = ChatAiConsent(
+      practice: allowed,
+      translation: value.translation,
+    );
+  }
+}
+
+/// The real chat header, sheet, route and settings on a completely synthetic
+/// account, with no network or data-bearing app install required.
+Future<void> runPracticeAiConsentJourney(
+  WidgetTester tester, {
+  Future<void> Function(String)? capture,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  final api = _MemoryAiConsent(const ChatAiConsent());
+  var requests = 0;
+  final provider = _containerForHeader(
+    _PrimaryKnownLanguageChatService(
+      partnerName: 'Alice Local',
+      chatMode: 'practice',
+      messageText: 'QA19996_Bob_direct_short',
+      messageIsOutgoing: true,
+      messageSentAt: DateTime.now().copyWith(hour: 14, minute: 30),
+    ),
+    chatAiService: api,
+    primaryKnownLanguage: 'en',
+    knownLanguages: const ['en'],
+    translate: (id) async {
+      requests++;
+      throw MessageTranslationFailed('translation_not_allowed');
+    },
+  );
+  await tester.pumpWidget(
+    _host(provider, theme: blabTheme, locale: const Locale('en')),
+  );
+  await _settle(tester);
+  final popup = find.byKey(const Key('practice-ai-consent-sheet'));
+  final practice = find.byKey(const Key('mode-toggle-segment-flash - 16'));
+  final no = find.byKey(const Key('practice-ai-consent-not-now'));
+  final yes = find.byKey(const Key('practice-ai-consent-allow'));
+  final details = find.byKey(const Key('practice-ai-consent-details'));
+  expect(find.text('Normal'), findsOneWidget);
+  expect(popup, findsNothing);
+  expect(requests, 0);
+  await tester.tap(practice);
+  await _settle(tester);
+  expect(popup, findsOneWidget);
+  expect(find.text('Normal'), findsOneWidget);
+  expect(find.text('Allow AI for Practice Mode?'), findsOneWidget);
+  expect(find.text('Not now'), findsOneWidget);
+  expect(tester.getSize(no).height, greaterThanOrEqualTo(48));
+  expect(tester.getSize(details).height, greaterThanOrEqualTo(44));
+  await capture?.call('01-practice-popup');
+  await tester.tap(details);
+  await _settle(tester);
+  expect(find.byKey(const Key('practice-ai-details-page')), findsOneWidget);
+  expect(api.writes, isEmpty);
+  await capture?.call('02-privacy-details');
+  Navigator.of(
+    tester.element(find.byKey(const Key('practice-ai-details-page'))),
+  ).pop();
+  await _settle(tester);
+  expect(popup, findsOneWidget);
+  await tester.tap(no);
+  await _settle(tester);
+  expect(popup, findsNothing);
+  expect(find.text('Normal'), findsOneWidget);
+  expect(find.text('QA19996_Bob_direct_short'), findsOneWidget);
+  expect(provider.read(chatModeProvider('chat-1')), ChatMode.normal);
+  expect(api.writes, isEmpty);
+  expect(requests, 0);
+  await capture?.call('03-not-now-normal');
+  await tester.tap(practice);
+  await _settle(tester);
+  expect(popup, findsOneWidget);
+  expect(api.writes, isEmpty);
+  await capture?.call('04-practice-popup-again');
+  api.failNextWrite = true;
+  await tester.tap(yes);
+  await _settle(tester);
+  expect(popup, findsOneWidget);
+  expect(provider.read(effectiveChatModeProvider('chat-1')), ChatMode.normal);
+  expect(api.writes, [true]);
+  expect(requests, 0);
+  await tester.tap(yes);
+  await _settle(tester);
+  expect(popup, findsNothing);
+  expect(find.text('Practice'), findsOneWidget);
+  expect(api.writes, [true, true]);
+  expect(provider.read(effectiveChatModeProvider('chat-1')), ChatMode.practice);
+  expect(requests, greaterThan(0));
+  expect(find.text('QA19996_Bob_direct_short'), findsOneWidget);
+  expect(find.textContaining('Retry'), findsNothing);
+  await capture?.call('05-allowed-practice');
+  final nav = Navigator.of(tester.element(find.byType(ChatScreen)));
+  unawaited(
+    nav.push<void>(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+  );
+  await _settle(tester);
+  final saved = find.descendant(
+    of: find.byKey(const Key('practice-ai-privacy-settings-card')),
+    matching: find.byType(Switch),
+  );
+  expect(tester.widget<Switch>(saved).value, isTrue);
+  await tester.ensureVisible(saved);
+  await tester.tap(saved);
+  await _settle(tester);
+  expect(tester.widget<Switch>(saved).value, isFalse);
+  expect(api.writes, [true, true, false]);
+  await capture?.call('06-settings-revoked');
+  nav.pop();
+  await _settle(tester);
+  expect(find.text('Normal'), findsOneWidget);
+  await tester.tap(practice);
+  await _settle(tester);
+  expect(popup, findsOneWidget);
+  await tester.tap(no);
+  await _settle(tester);
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pumpAndSettle();
+  provider.dispose();
 }
 
 // Runs the real chat widgets with synthetic failure/success responses. SQL tests
@@ -1568,6 +1719,9 @@ void main() {
           ),
           authSessionProvider.overrideWith((ref) => Stream.value(null)),
           currentUserIdProvider.overrideWithValue('alice'),
+          chatAiConsentServiceProvider.overrideWithValue(
+            const AllowedChatAiFixture(),
+          ),
           isOnlineProvider.overrideWithValue(false),
           typingIndicatorsEnabledProvider.overrideWithValue(false),
           pushNotificationGatewayProvider.overrideWithValue(

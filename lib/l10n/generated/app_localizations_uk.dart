@@ -1894,4 +1894,51 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get couldntLoadDetailsRetry =>
       'Не вдалося завантажити подробиці · Повторити';
+
+  @override
+  String get practiceAiConsentTitle => 'Дозволити ШІ в режимі практики?';
+
+  @override
+  String get practiceAiConsentBody =>
+      'Якщо ви погодитеся, Blab надсилатиме ваші повідомлення стороннім постачальникам ШІ для перекладу та виправлення. Це можна будь-коли вимкнути в налаштуваннях.';
+
+  @override
+  String get practiceAiConsentDetails => 'Як Blab обробляє ваші дані';
+
+  @override
+  String get practiceAiConsentAllowAndStart => 'Дозволити ШІ й почати практику';
+
+  @override
+  String get practiceAiConsentAllow => 'Дозволити ШІ для практики';
+
+  @override
+  String get practiceAiConsentSetting => 'ШІ для режиму практики';
+
+  @override
+  String get practiceAiConsentSettingHelp =>
+      'Дозволяє перекладати й виправляти ваші повідомлення для режиму практики.';
+
+  @override
+  String get practiceAiDetailsTitle => 'Як режим практики використовує ШІ';
+
+  @override
+  String get practiceAiDetailsDataTitle => 'Які дані передаються';
+
+  @override
+  String get practiceAiDetailsDataBody =>
+      'Якщо ви дозволите ШІ для режиму практики, Blab надсилатиме текст ваших повідомлень стороннім постачальникам ШІ для перекладу та виправлення.';
+
+  @override
+  String get practiceAiDetailsChoiceTitle => 'Ваш вибір';
+
+  @override
+  String get practiceAiDetailsChoiceBody =>
+      'Ви можете й далі спілкуватися у звичайному режимі без цього дозволу. Вимкнути його можна будь-коли: Налаштування → Конфіденційність.';
+
+  @override
+  String get practiceAiConsentLoadError =>
+      'Не вдалося завантажити налаштування ШІ.';
+
+  @override
+  String get notNow => 'Не зараз';
 }

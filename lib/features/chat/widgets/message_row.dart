@@ -77,16 +77,17 @@ class ChatMessageRow extends ConsumerWidget {
     // until knownLanguagesProvider resolves, so no translation is requested
     // against a guessed target in the meantime (finding: a normal-mode chat
     // was briefly firing requests at the *learning* language before this).
-    final mode = ref.watch(chatModeProvider(chatId));
+    final mode = ref.watch(effectiveChatModeProvider(chatId));
+    final aiAllowed = ref.watch(currentChatModeAllowsAiProvider(chatId));
     final knownLanguages = ref.watch(knownLanguagesProvider).value;
-    final targetLang = knownLanguages == null
+    final targetLang = !aiAllowed || knownLanguages == null
         ? ''
         : resolveTranslationTarget(
             mode: mode,
             learningLanguageCode: languageCode,
             primaryKnownLanguageCode: knownLanguages.primary,
           );
-    final replyTargetLang = knownLanguages == null
+    final replyTargetLang = !aiAllowed || knownLanguages == null
         ? ''
         : resolveTranslationTarget(
             mode: mode,

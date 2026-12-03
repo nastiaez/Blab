@@ -42,8 +42,9 @@ class DeepDiveLiveScreen extends ConsumerWidget {
     final chatMatches = chats?.where((c) => c.id == chat.id).toList();
     final currentChat = chatMatches?.firstOrNull ?? chat;
     final known = ref.watch(knownLanguagesProvider).value;
-    final mode = ref.watch(chatModeProvider(chat.id));
+    final mode = ref.watch(effectiveChatModeProvider(chat.id));
     final aids =
+        ref.watch(currentChatModeAllowsAiProvider(chat.id)) &&
         currentChat.allowsAiFor(selected.sentAt) &&
         !currentChat.needsPracticeLanguageSelection &&
         known != null;

@@ -12,6 +12,7 @@ import '../../../shared/models/message.dart';
 import '../../../shared/services/chat_service.dart';
 import '../../../shared/services/local_chat_history_cache.dart';
 import '../../../shared/state/auth_state.dart';
+import '../../../shared/state/chat_ai_consent.dart';
 import '../../../shared/state/chat_list_state.dart';
 import '../../../shared/state/connectivity_state.dart';
 import 'unread_chat_state.dart';
@@ -421,6 +422,11 @@ class ChatNotifier extends StreamNotifier<List<Message>> {
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
+    final actor = ref.read(currentUserIdProvider);
+    final mayRequestPracticeAi =
+        actor != null &&
+        _online &&
+        ref.read(effectiveChatModeProvider(chatId)) == ChatMode.practice;
     final tempId = ref.read(clientMessageIdFactoryProvider)();
     final pending = Message(
       id: tempId,
@@ -442,7 +448,15 @@ class ChatNotifier extends StreamNotifier<List<Message>> {
         .catchError((Object _) {});
     // Offline: leave it on the clock. [flushPending] retries on reconnect.
     if (!_online) return;
-    await _attemptSend(tempId, trimmed, replyToId: replyTo?.id);
+    if (!ref.mounted || ref.read(currentUserIdProvider) != actor) return;
+    await _attemptSend(
+      tempId,
+      trimmed,
+      replyToId: replyTo?.id,
+      requestPracticeAi:
+          mayRequestPracticeAi &&
+          ref.read(effectiveChatModeProvider(chatId)) == ChatMode.practice,
+    );
   }
 
   Future<void> addOutgoingPhoto(
@@ -520,6 +534,7 @@ class ChatNotifier extends StreamNotifier<List<Message>> {
     String localId,
     String body, {
     String? replyToId,
+    bool requestPracticeAi = false,
   }) async {
     if (_inFlight.contains(localId) || !_lifecycleAllowsQueuedSend(localId)) {
       return;
@@ -543,19 +558,22 @@ class ChatNotifier extends StreamNotifier<List<Message>> {
               .firstOrNull
               ?.mentions ??
           const <MessageMention>[];
-      Future<({String id, DateTime createdAt})> send() => service.sendMessage(
-        chatId: chatId,
-        body: body,
-        mentions: mentions,
-        clientMessageId: localId,
-        replyToId: replyToId,
-      );
+      Future<({String id, DateTime createdAt})> send({bool practice = false}) =>
+          service.sendMessage(
+            chatId: chatId,
+            body: body,
+            mentions: mentions,
+            clientMessageId: localId,
+            replyToId: replyToId,
+            requestPracticeAi: practice,
+          );
       Future<({String id, DateTime createdAt})?> sendWithRetry() async {
         try {
-          return await send();
+          return await send(practice: requestPracticeAi);
         } on PostgrestException catch (error) {
           // BLA-90: a statement timeout aborts the insert. Reuse the original
-          // idempotency key and payload once, without retrying user cancellation.
+          // idempotency key and message once, without retrying user cancellation.
+          // A retry never grants fresh AI eligibility to an earlier attempt.
           if (error.code != '57014' ||
               !error.message.contains('due to statement timeout')) {
             rethrow;
@@ -976,6 +994,25 @@ final chatModeProvider =
     NotifierProvider.family<ChatModeNotifier, ChatMode, String>(
       ChatModeNotifier.new,
     );
+
+/// A remembered Practice preference is not durable AI permission.
+final effectiveChatModeProvider = Provider.family<ChatMode, String>((ref, id) {
+  final preferred = ref.watch(chatModeProvider(id));
+  final practiceAllowed = ref.watch(practiceAiAllowedProvider);
+  return practiceAllowed ? preferred : ChatMode.normal;
+});
+
+final currentChatModeAllowsAiProvider = Provider.family<bool, String>((
+  ref,
+  id,
+) {
+  final mode = ref.watch(effectiveChatModeProvider(id));
+  final permission = ref.watch(confirmedChatAiConsentProvider);
+  return switch (mode) {
+    ChatMode.practice => permission?.practice ?? false,
+    ChatMode.normal => permission?.translation ?? false,
+  };
+});
 
 /// Per-chat "collapse everything" bump counter. [ModeToggle] increments this
 /// the instant the user switches mode — before the [ChatModeNotifier.set]

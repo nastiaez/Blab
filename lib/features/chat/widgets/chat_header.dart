@@ -51,6 +51,8 @@ class ChatHeader extends ConsumerWidget {
     required this.chat,
     required this.onBeforeModeToggle,
     required this.onModeChanged,
+    required this.confirmPractice,
+    required this.displayMode,
     required this.practiceSetupRequired,
     required this.onBack,
     required this.onMenu,
@@ -67,6 +69,8 @@ class ChatHeader extends ConsumerWidget {
   final Chat chat;
   final VoidCallback onBeforeModeToggle;
   final ValueChanged<ChatMode> onModeChanged;
+  final Future<bool> Function() confirmPractice;
+  final ChatMode displayMode;
   final bool practiceSetupRequired;
   final VoidCallback onBack;
   final VoidCallback onMenu;
@@ -114,6 +118,8 @@ class ChatHeader extends ConsumerWidget {
             chatId: chat.id,
             onBeforeToggle: onBeforeModeToggle,
             onModeChanged: onModeChanged,
+            confirmPractice: confirmPractice,
+            displayMode: displayMode,
           ),
         ),
       ),

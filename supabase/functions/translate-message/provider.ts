@@ -100,6 +100,11 @@ export async function fetchChatCompletion(
       credential.dispatchGuard.kind,
     );
   }
+  // Every real delivery must have an explicit, fresh authorization. Detached
+  // parsers/unit tests may inject a transport; they never add a live route.
+  if (!options.fetchImpl && !credential.dispatchGuard) {
+    throw new Error("chat_ai_consent_required");
+  }
   await credential.dispatchGuard?.authorize();
   const started = performance.now();
   if (
@@ -128,6 +133,7 @@ export async function fetchChatCompletion(
   try {
     const response = await fetchImpl(chatCompletionEndpoint(credential), {
       method: "POST",
+      redirect: "error",
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${credential.apiKey}`,
