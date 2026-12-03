@@ -48,14 +48,16 @@ end $$;
 
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-00000000000a"}', true);
 select set_config('storage.operation', '', true);
-with sent as (
-  insert into public.messages(chat_id, sender_id, body, message_type)
-  values (current_setting('test.group')::uuid, auth.uid(), '', 'image') returning id, chat_id
-)
+-- Use separate statements as the app does: the attachment's INSERT policy
+-- must see the already-inserted message.
+select set_config('test.message', gen_random_uuid()::text, true);
+insert into public.messages(id, chat_id, sender_id, body, message_type)
+values (current_setting('test.message')::uuid, current_setting('test.group')::uuid, auth.uid(), '', 'image');
 insert into public.message_attachments(message_id, chat_id, storage_bucket, storage_path, mime_type, byte_size,
                                        preview_storage_path, preview_mime_type, preview_byte_size)
-select id, chat_id, 'message-media', current_setting('test.original'), 'image/png', 100,
-       current_setting('test.preview'), 'image/png', 50 from sent;
+values (current_setting('test.message')::uuid, current_setting('test.group')::uuid,
+        'message-media', current_setting('test.original'), 'image/png', 100,
+        current_setting('test.preview'), 'image/png', 50);
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-4000-8000-00000000000b"}', true);
 select set_config('storage.operation', 'storage.object.get_authenticated', true);
 do $$begin
