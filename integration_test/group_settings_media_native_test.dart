@@ -44,7 +44,9 @@ void main() {
     final id = await owner.createGroup('Weekend');
     final invite = await owner.createGroupInvite(id);
     await viewer.joinGroup(invite.token);
-    final data = await rootBundle.load('assets/onboarding/reading-nook.png');
+    final data = await rootBundle.load(
+      'assets/onboarding/friends-phone-cream-20461.png',
+    );
     final fixture = PickedChatImage(
       bytes: Uint8List.sublistView(data),
       mimeType: 'image/png',
