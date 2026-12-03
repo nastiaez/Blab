@@ -1,12 +1,17 @@
 import { assertQaBody } from "../_shared/qa_budget.ts";
-import { OPENROUTER_PROVIDER, type ProviderCredential } from "./contract.ts";
+import {
+  OPENROUTER_PROVIDER,
+  type ProviderCredential,
+  VERCEL_PRACTICE_MODEL,
+} from "./contract.ts";
 
 export class ProviderFetchError extends Error {
   constructor(
     public readonly reason:
       | "provider_timeout"
       | "provider_unreachable"
-      | "provider_backoff",
+      | "provider_backoff"
+      | "provider_privacy_unverified",
   ) {
     super(reason);
     this.name = "ProviderFetchError";
@@ -55,7 +60,11 @@ export function measuredUsage(payload: unknown): Pick<
   };
 }
 
+const VERCEL_PRACTICE_ENDPOINT =
+  "https://eu.ai-gateway.vercel.sh/v1/chat/completions";
+
 function chatCompletionEndpoint(credential: ProviderCredential): string {
+  if (credential.provider === "vercel") return VERCEL_PRACTICE_ENDPOINT;
   return credential.provider === "openrouter"
     ? "https://openrouter.ai/api/v1/chat/completions"
     : "https://api.openai.com/v1/chat/completions";
@@ -65,6 +74,26 @@ export function normalizeProviderBody(
   credential: ProviderCredential,
   body: Record<string, unknown>,
 ): Record<string, unknown> {
+  if (credential.provider === "vercel") {
+    if (credential.model !== VERCEL_PRACTICE_MODEL) {
+      throw new Error("unsupported_vercel_practice_model");
+    }
+    // Only the compact text protocol is allowed: no tools, user metadata,
+    // provider overrides, model fallbacks, explicit caching or BYOK.
+    return {
+      messages: body.messages,
+      max_completion_tokens: body.max_completion_tokens ?? body.max_tokens,
+      response_format: body.response_format,
+      providerOptions: {
+        gateway: {
+          only: ["openai"],
+          zeroDataRetention: true,
+          disallowPromptTraining: true,
+          inferenceRegion: { scope: "zone", geoRegion: "eu" },
+        },
+      },
+    };
+  }
   const normalized = { ...body };
   if (credential.provider === "openai" && credential.model === "gpt-6-luna") {
     delete normalized.temperature;
@@ -96,7 +125,7 @@ export async function fetchChatCompletion(
   if (credential.dispatchGuard?.bounded) {
     assertQaBody(
       serializedBody,
-      credential.model,
+      credential.provider === "vercel" ? "gpt-6-luna" : credential.model,
       credential.dispatchGuard.kind,
     );
   }
@@ -166,6 +195,46 @@ export async function fetchChatCompletion(
           throw new ProviderFetchError("provider_timeout");
         }
       }
+    }
+    if (response.ok && credential.provider === "vercel") {
+      const metadata = (payload as {
+        choices?: Array<{
+          message?: {
+            provider_metadata?: {
+              gateway?: {
+                enabledZeroDataRetention?: boolean;
+                routing?: {
+                  finalProvider?: string;
+                  modelAttempts?: Array<{
+                    providerAttempts?: Array<{
+                      provider?: string;
+                      credentialType?: string;
+                      inferenceEndpoint?: {
+                        scope?: string;
+                        geoRegion?: string;
+                      };
+                    }>;
+                  }>;
+                };
+              };
+            };
+          };
+        }>;
+      } | null)?.choices?.[0]?.message?.provider_metadata?.gateway;
+      const attempts = metadata?.routing?.modelAttempts?.flatMap(
+        (attempt) => attempt.providerAttempts ?? [],
+      ) ?? [];
+      const lastAttempt = attempts.at(-1);
+      if (
+        metadata?.enabledZeroDataRetention !== true ||
+        metadata.routing?.finalProvider !== "openai" ||
+        lastAttempt?.provider !== "openai" ||
+        attempts.some((attempt) =>
+          attempt.provider !== "openai" || attempt.credentialType !== "system"
+        ) ||
+        lastAttempt.inferenceEndpoint?.scope !== "zone" ||
+        lastAttempt.inferenceEndpoint.geoRegion !== "eu"
+      ) throw new ProviderFetchError("provider_privacy_unverified");
     }
     const metric: ProviderMetric = {
       provider: credential.provider,
