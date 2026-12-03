@@ -97,9 +97,10 @@ void main() {
         },
       ),
     );
+    expect(find.byType(BlabWordmarkAnimation), findsNothing);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(BlabWordmarkAnimation), findsOneWidget);
+    expect(find.byType(BlabWordmarkAnimation), findsNothing);
     ready();
     await tester.pump();
     await tester.pump();

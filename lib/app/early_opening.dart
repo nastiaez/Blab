@@ -46,7 +46,9 @@ class _EarlyOpeningState extends State<EarlyOpening> {
     } catch (_) {
       _seen = true; // Storage must never strand someone on the opening.
     }
-    if (mounted) _uncoverWhenReady();
+    if (!mounted) return;
+    setState(() {});
+    _uncoverWhenReady();
   }
 
   Future<void> _rememberSeen() async {
@@ -143,6 +145,8 @@ class _EarlyOpeningState extends State<EarlyOpening> {
                         ],
                       );
                     }
+                    // Never paint a speculative logo while reading launch history.
+                    if (_seen != false) return const SizedBox.shrink();
                     return BlabWordmarkAnimation(
                       startAfter: widget.firstPaint,
                       animate:
