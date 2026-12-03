@@ -16,6 +16,8 @@ Future<String?> showPhotoPreviewSheet(
   return showBlabModalSheet<String>(
     context: context,
     isScrollControlled: true,
+    // Keep the close button out of the system status bar and display cutouts.
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) =>
         PhotoPreviewSheet(image: image, recipientName: recipientName),

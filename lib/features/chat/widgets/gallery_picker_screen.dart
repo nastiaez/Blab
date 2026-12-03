@@ -10,8 +10,7 @@ import 'package:photo_manager/photo_manager.dart';
 import '../../../app/theme.dart';
 import '../../../l10n/l10n.dart';
 
-/// Custom in-app photo grid (WhatsApp/Telegram-style), replacing the Android
-/// system photo picker so gallery selection matches the app's own look.
+/// The existing in-app photo grid. Android chat uses the system picker instead.
 ///
 /// Presented as a draggable bottom sheet — chat stays visible (dimmed)
 /// behind it, and dragging it down (or tapping the scrim) dismisses it,

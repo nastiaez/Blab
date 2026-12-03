@@ -38,3 +38,11 @@ flutter build appbundle --release \
 
 [[ -s build/app/outputs/bundle/release/app-release.aab ]] || \
   fail 'Flutter did not produce a release AAB.'
+
+# Verify the packaged manifest, not just the app source: dependencies can
+# contribute permissions during Android's manifest merge.
+packaged_manifest='build/app/intermediates/packaged_manifests/release/processReleaseManifestForPackage/AndroidManifest.xml'
+[[ -s "$packaged_manifest" ]] || fail 'Missing packaged Android manifest.'
+if grep -En 'android[.]permission[.](READ_MEDIA_(IMAGES|VIDEO|VISUAL_USER_SELECTED)|(READ|WRITE|MANAGE)_EXTERNAL_STORAGE)"' "$packaged_manifest"; then
+  fail 'Packaged Android manifest requests media library or storage access.'
+fi

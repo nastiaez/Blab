@@ -2,27 +2,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image_picker_android/image_picker_android.dart';
 
 import '../../../shared/services/chat_service.dart';
+import '../widgets/android_chat_image_source_sheet.dart';
 import '../widgets/gallery_picker_screen.dart';
 
 class ChatImagePicker {
   const ChatImagePicker();
 
-  /// Opens the gallery sheet, which also owns the camera tile — the same
-  /// sheet returns a file whether the source was a picked photo or a fresh
-  /// camera capture, so the caller doesn't need to know which.
+  /// Returns a picked photo or camera capture without changing the composer.
   Future<PickedChatImage?> pick(BuildContext context) async {
     if (kIsWeb) {
-      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
-      if (picked == null) return null;
-      final bytes = await picked.readAsBytes();
-      if (bytes.isEmpty) return null;
-      return PickedChatImage(
-        bytes: bytes,
-        mimeType: picked.mimeType ?? _mimeTypeFromName(picked.name),
-        fileName: picked.name,
-      );
+      return _read(await ImagePicker().pickImage(source: ImageSource.gallery));
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final source = await showAndroidChatImageSourceSheet(context);
+      if (source == null || !context.mounted) return null;
+      if (source == ImageSource.camera) {
+        return _read(
+          await ImagePicker().pickImage(
+            source: ImageSource.camera,
+            imageQuality: 88,
+            maxWidth: 2400,
+          ),
+        );
+      }
+      // Opt in for this chat action only; the profile picker keeps its default.
+      // AndroidX falls back to the system document picker where Photo Picker
+      // isn't available, granting access only to the selected item.
+      final picker = ImagePickerAndroid()..useAndroidPhotoPicker = true;
+      return _read(await picker.getImage(source: ImageSource.gallery));
     }
     final file = await showGalleryPickerSheet(context);
     if (file == null) return null;
@@ -32,6 +42,17 @@ class ChatImagePicker {
       bytes: bytes,
       mimeType: _mimeTypeFromName(file.path),
       fileName: file.uri.pathSegments.last,
+    );
+  }
+
+  Future<PickedChatImage?> _read(XFile? file) async {
+    if (file == null) return null;
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) return null;
+    return PickedChatImage(
+      bytes: bytes,
+      mimeType: file.mimeType ?? _mimeTypeFromName(file.name),
+      fileName: file.name,
     );
   }
 }
