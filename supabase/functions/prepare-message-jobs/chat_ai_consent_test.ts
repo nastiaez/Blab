@@ -2,18 +2,28 @@ import { assert, assertEquals } from "jsr:@std/assert";
 import { PRACTICE_AI_DENIED } from "../_shared/chat_ai_dispatch.ts";
 import { type LeasedJob, runMessageBatch } from "./single_call_worker.ts";
 
+import {
+  VERCEL_PRACTICE_INACTIVE,
+  VERCEL_QA_REQUIRED,
+  VERCEL_QA_TEXT,
+  vercelPracticeGate,
+  vercelQaFixtureAllowed,
+} from "./vercel_qa_fixture.ts";
+
 Deno.test("durable Practice worker sends only fresh authorized source", async (t) => {
   const oldFetch = globalThis.fetch;
   const env = [
     "BLAB_TRANSLATION_PROVIDER",
     "BLAB_VERCEL_AI_GATEWAY_API_KEY",
     "BLAB_ENV",
+    "BLAB_VERCEL_PRACTICE_MODE",
+    "BLAB_VERCEL_QA_FIXTURE",
   ];
   const oldEnv = new Map(env.map((key) => [key, Deno.env.get(key)]));
   Deno.env.set("BLAB_TRANSLATION_PROVIDER", "vercel");
   Deno.env.set("BLAB_VERCEL_AI_GATEWAY_API_KEY", "fixture-only");
   Deno.env.set("BLAB_ENV", "local");
-  const source = "Fresh synthetic author text";
+  const source = VERCEL_QA_TEXT;
   const hash = Array.from(
     new Uint8Array(
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source)),
@@ -22,7 +32,7 @@ Deno.test("durable Practice worker sends only fresh authorized source", async (t
   ).join("");
   const job: LeasedJob = {
     id: "leased-fixture-job",
-    message_id: "synthetic-message",
+    message_id: "7ed691a7-a338-41cc-9a7a-f27df5702554",
     source_version: hash,
     lease_token: "synthetic-lease",
     attempts: 2,
@@ -36,12 +46,55 @@ Deno.test("durable Practice worker sends only fresh authorized source", async (t
           "invalid_policy",
           "failed_policy",
           "source_changed",
+          "fixture_missing",
+          "fixture_expired",
+          "fixture_other_id",
+          "fixture_other_text",
+          "fixture_with_mentions",
+          "mode_missing",
+          "mode_off",
+          "mode_invalid",
+          "live_allowed",
+          "live_revoked",
           "allowed",
         ]
       ) {
         await t.step(
           `${group ? "group" : "direct"}, ${denial}`,
           async () => {
+            if (denial === "mode_missing") {
+              Deno.env.delete("BLAB_VERCEL_PRACTICE_MODE");
+            } else {
+              Deno.env.set(
+                "BLAB_VERCEL_PRACTICE_MODE",
+                denial.startsWith("live_")
+                  ? "live"
+                  : denial === "mode_off"
+                  ? "off"
+                  : denial === "mode_invalid"
+                  ? "typo"
+                  : "qa",
+              );
+            }
+            if (denial === "fixture_missing" || denial.startsWith("live_")) {
+              Deno.env.delete("BLAB_VERCEL_QA_FIXTURE");
+            } else {
+              Deno.env.set(
+                "BLAB_VERCEL_QA_FIXTURE",
+                JSON.stringify({
+                  messageId: denial === "fixture_other_id"
+                    ? "1ed691a7-a338-41cc-9a7a-f27df5702554"
+                    : job.message_id,
+                  expiresAtMs: Date.now() +
+                    (denial === "fixture_expired" ? -1 : 60_000),
+                }),
+              );
+            }
+            const accepted = denial === "allowed" || denial === "live_allowed";
+            const exactText =
+              denial === "fixture_other_text" || denial.startsWith("live_")
+                ? "Another synthetic text"
+                : source;
             let calls = 0;
             let approvals = 0;
             const finishes: Array<Record<string, unknown>> = [];
@@ -63,7 +116,7 @@ Deno.test("durable Practice worker sends only fresh authorized source", async (t
                 true,
               );
               assertEquals(JSON.parse(wire.messages[1].content), {
-                message: source,
+                message: exactText,
               });
               for (
                 const secret of [
@@ -116,6 +169,16 @@ Deno.test("durable Practice worker sends only fresh authorized source", async (t
                 }],
               });
             };
+            const canonicalHash = Array.from(
+              new Uint8Array(
+                await crypto.subtle.digest(
+                  "SHA-256",
+                  new TextEncoder().encode(exactText),
+                ),
+              ),
+              (b) => b.toString(16).padStart(2, "0"),
+            ).join("");
+            const leased = { ...job, source_version: canonicalHash };
             await runMessageBatch({
               rpc: async (name, args) => {
                 if (name === "prepare_translation_viewers") {
@@ -127,10 +190,13 @@ Deno.test("durable Practice worker sends only fresh authorized source", async (t
                           ? "consent_required"
                           : "ready",
                         messageId: job.message_id,
-                        sourceHash: hash,
+                        sourceHash: canonicalHash,
                         text: denial === "source_changed"
                           ? "Another synthetic text"
-                          : source,
+                          : exactText,
+                        mentions: denial === "fixture_with_mentions"
+                          ? [{}]
+                          : [],
                         targetLang: "de",
                         interfaceLang: "en",
                         context: [
@@ -165,7 +231,7 @@ Deno.test("durable Practice worker sends only fresh authorized source", async (t
                   approvals++;
                   assertEquals(args, {
                     p_message: job.message_id,
-                    p_source: hash,
+                    p_source: canonicalHash,
                     p_leases: [{ id: job.id, lease: job.lease_token }],
                     p_nonce: null,
                   });
@@ -173,9 +239,7 @@ Deno.test("durable Practice worker sends only fresh authorized source", async (t
                     throw new Error("offline_fixture");
                   }
                   return {
-                    data: denial === "invalid_policy"
-                      ? "true"
-                      : denial === "allowed",
+                    data: denial === "invalid_policy" ? "true" : accepted,
                     error: null,
                   };
                 }
@@ -194,15 +258,24 @@ Deno.test("durable Practice worker sends only fresh authorized source", async (t
                 }
                 throw new Error("unexpected_fixture_rpc");
               },
-            }, [job]);
-            assertEquals(calls, denial === "allowed" ? 1 : 0);
+            }, [leased]);
+            assertEquals(calls, accepted ? 1 : 0);
             assertEquals(
               approvals,
-              ["unconsented", "source_changed"].includes(denial) ? 0 : 1,
+              ["unconsented", "source_changed"].includes(denial) ||
+                denial.startsWith("fixture_") || denial.startsWith("mode_")
+                ? 0
+                : 1,
             );
             if (denial === "source_changed") {
               assertEquals(finishes[0]?.reason, "invalid_preparation");
-            } else if (denial !== "allowed") {
+            } else if (denial.startsWith("fixture_")) {
+              assertEquals(finishes[0]?.reason, VERCEL_QA_REQUIRED);
+              assertEquals(finishes[0]?.outcome, "stale");
+            } else if (denial.startsWith("mode_")) {
+              assertEquals(finishes[0]?.reason, VERCEL_PRACTICE_INACTIVE);
+              assertEquals(finishes[0]?.outcome, "stale");
+            } else if (!accepted) {
               assertEquals(finishes[0]?.reason, PRACTICE_AI_DENIED);
               assertEquals(finishes[0]?.outcome, "stale");
             }
@@ -217,4 +290,38 @@ Deno.test("durable Practice worker sends only fresh authorized source", async (t
       else Deno.env.set(key, val);
     }
   }
+});
+
+Deno.test("Vercel QA fixture rejects malformed, overly broad, and mixed batches", () => {
+  const now = 100000000;
+  const source = {
+    messageId: "7ed691a7-a338-41cc-9a7a-f27df5702554",
+    text: VERCEL_QA_TEXT,
+  };
+  const valid = { messageId: source.messageId, expiresAtMs: now + 60_000 };
+  assert(vercelQaFixtureAllowed(JSON.stringify(valid), [source], now));
+  assertEquals(
+    vercelPracticeGate(undefined, JSON.stringify(valid), [source], now),
+    VERCEL_PRACTICE_INACTIVE,
+  );
+  for (
+    const raw of [
+      undefined,
+      "",
+      "bad-json",
+      "null",
+      "{}",
+      JSON.stringify({ ...valid, messageId: "*" }),
+      JSON.stringify({ ...valid, expiresAtMs: now + 20 * 60_000 + 1 }),
+    ]
+  ) {
+    assert(!vercelQaFixtureAllowed(raw, [source], now));
+  }
+  assert(!vercelQaFixtureAllowed(JSON.stringify(valid), [], now));
+  assert(
+    !vercelQaFixtureAllowed(JSON.stringify(valid), [source, {
+      ...source,
+      text: "not preapproved",
+    }], now),
+  );
 });

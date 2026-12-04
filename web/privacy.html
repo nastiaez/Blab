@@ -115,34 +115,43 @@
 
       <h2>Message notifications</h2>
       <p>
-        On Android, Blab uses Google Firebase Cloud Messaging to deliver
-        notifications. Message previews are on by default and can be disabled
-        in <em>Profile → Notifications</em>. When previews are on, the sender's
-        display name and original message text are sent through Google for
-        notification delivery. When previews are off, Google receives only
-        generic notification text and the identifier needed to open the chat.
-        Translations are never included in notifications.
+        Blab uses Google Firebase Cloud Messaging and Apple Push Notification
+        service to deliver notifications. The services receive your device
+        token and the notification data needed for delivery, which may include
+        generic notification text, an identifier to open the conversation, and
+        sender or group information when enabled. The original message text
+        and translations are not included in the push payload. You can manage
+        notification preferences in <em>Profile → Notifications</em>.
       </p>
 
       <h2>How your messages are translated</h2>
       <p>
-        When you enable translations, Blab sends the text of an eligible
-        message through OpenRouter to an eligible model-infrastructure
-        provider. Requests are restricted to endpoints that OpenRouter
-        classifies as Zero Data Retention, as not collecting prompt data, and
-        as supporting all required response parameters. The current OpenAI
-        model is served through Microsoft Azure under these controls. The text
-        is sent only to produce the translation; it is not used to show you
-        ads. Blab stores the resulting translation so it can be shown again
-        without sending the message for translation again.
+        Practice AI is optional. When you allow it, Blab sends eligible new
+        messages you write in Practice, with the language settings and
+        instructions needed to translate or correct them, through Vercel AI
+        Gateway to OpenAI. Blab does not include unrelated chat history or
+        message reports in those requests. Blab configures this route for EU
+        inference, zero data retention for prompt and response content, and
+        no prompt training. This does not mean that no request records are
+        kept: Vercel may retain request metadata, such as the model, usage,
+        or billing records, in the United States.
+      </p>
+      <p>
+        Blab stores your permission choice and can store the resulting
+        translation so it can be shown again without resending the message.
+        In <em>Settings → Privacy</em>, you can turn Practice AI off to stop
+        new sharing for that feature; this does not remove earlier results.
+        You can use ordinary chat without opting in. Please do not include
+        sensitive personal information in Practice AI messages. See the
+        <a href="/terms.html#practice-ai">Practice AI terms</a>.
       </p>
 
       <h2>Who we share information with</h2>
       <p>We use a small number of service providers to run the app:</p>
       <ul>
         <li><strong>Supabase</strong> — secure database and hosting for your account and messages (servers in the EU).</li>
-        <li><strong>Google</strong> — when you choose "Sign in with Google", and through Firebase Cloud Messaging for Android notifications as described above.</li>
-        <li><strong>OpenRouter and eligible model-infrastructure providers</strong> — currently Microsoft Azure for the selected OpenAI translation model, under the controls described above.</li>
+        <li><strong>Google and Apple</strong> — for notification delivery; Google also receives information if you choose "Sign in with Google".</li>
+        <li><strong>Vercel and OpenAI</strong> — for optional Practice translation and corrections, under the controls described above.</li>
         <li><strong>Sentry</strong> — crash and error diagnostics (no message content).</li>
       </ul>
       <p>We do not sell your personal data, and we do not share it for advertising. (Under laws like California's CCPA/CPRA, we do not "sell" or "share" your personal information.)</p>
@@ -150,19 +159,20 @@
       <h2>Why we're allowed to use your data (legal basis)</h2>
       <p>
         Where laws such as the EU/UK GDPR apply, we process your data to
-        <strong>provide the service you asked for</strong> (delivering and
-        translating your messages and running your account). You can close your
-        account at any time.
+        <strong>provide the service you asked for</strong> (delivering messages
+        and running your account). Optional Practice AI uses your consent,
+        which you can withdraw at any time. You can close your account at any
+        time.
       </p>
 
       <h2>Where your data is processed (international transfers)</h2>
       <p>
         Your account and messages are stored on servers in the
         <strong>European Union</strong>. Some of our service providers operate
-        outside the EU/your country — for example the translation provider
-        (OpenRouter and its eligible model-infrastructure providers, currently
-        Microsoft Azure), Google sign-in and Firebase messaging, and our crash-diagnostics
-        provider (Sentry) may process data in the United States. Where data
+        outside the EU/your country. Although Practice AI inference is
+        configured for the EU, Vercel may store request metadata in the
+        United States. Google, Apple, and our crash-diagnostics provider
+        Sentry may also process data outside your region. Where data
         leaves your region it is protected by appropriate safeguards such as
         the European Commission's Standard Contractual Clauses.
       </p>

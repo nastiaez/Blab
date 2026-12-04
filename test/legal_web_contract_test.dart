@@ -49,6 +49,20 @@ void main() {
     expect(terms, contains('within 72 hours'));
   });
 
+  test('Practice terms separate opt-in, sensitive input and reporting', () {
+    final terms = _collapsed(_read('web/terms.html'));
+    expect(terms, contains('Vercel AI Gateway and OpenAI'));
+    expect(terms, contains('By choosing to use Practice AI, you agree'));
+    expect(terms, contains('Do not include sensitive personal information'));
+    expect(terms, contains('government-issued identifiers'));
+    expect(terms, contains('does not remove the original message'));
+    expect(
+      terms,
+      contains('Nothing in this section limits your statutory rights'),
+    );
+    expect(terms, contains('Reporting abuse is separate from Practice AI'));
+  });
+
   test('operator runbook defines the staffed queue and enforcement drill', () {
     final runbook = _read('docs/operations/moderation-and-deletion.md');
 

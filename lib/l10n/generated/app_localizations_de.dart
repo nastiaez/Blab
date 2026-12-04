@@ -1914,7 +1914,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get practiceAiConsentBody =>
-      'Wenn du zustimmst, sendet Blab deine Nachrichten zur Übersetzung und Korrektur an externe KI-Anbieter. Du kannst das jederzeit in den Einstellungen deaktivieren.';
+      'Wenn du zustimmst, sendet Blab dafür vorgesehene Nachrichten, die du im Übungsmodus schreibst, zur Übersetzung und Korrektur an Vercel und OpenAI. Du erklärst dich damit einverstanden, keine sensiblen personenbezogenen Daten anzugeben, etwa Gesundheitsdaten, Kontodaten oder amtliche Ausweisnummern. Du kannst die KI jederzeit in den Einstellungen deaktivieren.';
 
   @override
   String get practiceAiConsentDetails => 'So verarbeitet Blab deine Daten';
@@ -1941,7 +1941,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get practiceAiDetailsDataBody =>
-      'Wenn du KI für den Übungsmodus erlaubst, sendet Blab den Text deiner Nachrichten zur Übersetzung und Korrektur an externe KI-Anbieter.';
+      'Die KI im Übungsmodus sendet dafür vorgesehene Nachrichten von dir und die für die Übersetzung nötigen Spracheinstellungen an Vercel AI Gateway und OpenAI. Meldungen gehen an das Moderationsteam von Blab, nicht an den Übersetzungsdienst.';
 
   @override
   String get practiceAiDetailsChoiceTitle => 'Deine Entscheidung';

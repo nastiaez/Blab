@@ -1907,7 +1907,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get practiceAiConsentBody =>
-      'Si das tu permiso, Blab envía los mensajes que escribes a proveedores de IA externos para traducirlos y corregirlos. Puedes desactivarlo en Ajustes en cualquier momento.';
+      'Si das tu permiso, Blab envía los mensajes aptos que escribas en el modo Práctica a Vercel y OpenAI para traducirlos y corregirlos. Al aceptar, te comprometes a no incluir datos personales sensibles de nadie, como datos de salud, datos de cuentas financieras o números de identificación oficial. Puedes desactivar la IA en Ajustes en cualquier momento.';
 
   @override
   String get practiceAiConsentDetails => 'Cómo trata Blab tus datos';
@@ -1933,7 +1933,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get practiceAiDetailsDataBody =>
-      'Si permites la IA para el modo Práctica, Blab envía el texto de los mensajes que escribes a proveedores de IA externos para traducirlo y corregirlo.';
+      'La IA del modo Práctica envía tus mensajes aptos y los ajustes de idioma necesarios para traducirlos a Vercel AI Gateway y OpenAI. Las denuncias se envían al equipo de moderación de Blab, no al traductor.';
 
   @override
   String get practiceAiDetailsChoiceTitle => 'Tú decides';

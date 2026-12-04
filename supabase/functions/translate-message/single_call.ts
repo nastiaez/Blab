@@ -18,7 +18,11 @@ import {
   type TranslationResult,
   unsupportedSourceScript,
 } from "./contract.ts";
-import { SINGLE_CALL_POLICY, WORD_HELP_POLICY } from "./rulebook.ts";
+import {
+  SINGLE_CALL_POLICY,
+  TRANSLATION_DECLINED,
+  WORD_HELP_POLICY,
+} from "./rulebook.ts";
 import { fetchChatCompletion, type FetchLike } from "./provider.ts";
 
 export type PreparedViewer = {
@@ -116,10 +120,20 @@ export async function generateMessageOnce(
   });
   if (!response.ok) throw new Error(`provider_http_${response.status}`);
   const payload = await response.json();
+  const choice = payload.choices?.[0];
+  if (
+    choice?.finish_reason === "content_filter" ||
+    (typeof choice?.message?.refusal === "string" &&
+      choice.message.refusal.trim())
+  ) throw new Error(TRANSLATION_DECLINED);
   const wire = JSON.parse(
-    String(payload.choices?.[0]?.message?.content ?? "null")
+    String(choice?.message?.content ?? "null")
       .trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""),
   );
+  if (
+    Array.isArray(wire?.sentences) && wire.sentences.length === 0 &&
+    Array.isArray(wire?.help) && wire.help.length === 0
+  ) throw new Error(TRANSLATION_DECLINED);
   const plan = compactPlan(viewers);
   const results: Record<string, TranslationResult> = {};
   for (const v of viewers) {
