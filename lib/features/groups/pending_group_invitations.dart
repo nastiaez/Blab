@@ -17,11 +17,19 @@ final groupInvitationChangesProvider = StreamProvider<int>((ref) {
       .map((_) => ++revision);
 });
 
-final pendingGroupInvitationsProvider =
-    FutureProvider<List<PendingGroupInvitation>>((ref) async {
-      if (ref.watch(currentUserIdProvider) == null) return [];
+final pendingGroupInvitationsProvider = FutureProvider.autoDispose
+    .family<List<PendingGroupInvitation>, String?>((ref, viewer) async {
+      String? activeViewer() => chatsViewerId(
+        () => ref.read(supabaseClientProvider),
+        ref.read(currentUserIdProvider),
+      );
+      ref.watch(currentUserIdProvider);
+      if (viewer == null || viewer != activeViewer()) return [];
       ref.watch(groupInvitationChangesProvider);
-      return ref.watch(chatServiceProvider).fetchPendingGroupInvitations();
+      final invitations = await ref
+          .watch(chatServiceProvider)
+          .fetchPendingGroupInvitations();
+      return ref.mounted && viewer == activeViewer() ? invitations : [];
     });
 
 class PendingGroupInvitationTile extends StatelessWidget {

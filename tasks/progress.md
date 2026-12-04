@@ -1,3 +1,7 @@
+## Chats account-switch privacy 25017 · [ ] ← in progress
+- Defensive local candidate on pinned main d303002 (US-006 / US-031). Chats requires matching account ownership for cached/live rows and invitations; late work from a previous identity cannot republish the list. Same-account last-known data remains available through offline refresh. No layout, language preference, server, or release change.
+- Native synthetic verification outstanding: use a disposable loopback backend and isolated read-only Android AVD to verify sign-out, first Chats frame after switching, slow list/invitation responses, and offline same-account cache. Keep build 142 on hold; no acceptance implied.
+
 ## Practice Mode AI consent 24817 · candidate awaiting merge checks
 - Dedicated candidate from main bbfd900. While permission is off, every Practice tap presents the approved sheet; Not now stays in the same Normal chat. Details and Back save no choice; Allow waits for the account-scoped server receipt. Settings → Privacy can revoke. No signup or first-Chats prompt change.
 - Disposable server verification: 363 Deno tests and five PostgreSQL suites passed, including zero provider calls for denied sends and source-only direct/group positive controls. Only fresh, explicitly marked Supabase Practice messages can qualify. Translation-only processing, new Deep Dive generation, Stream-origin AI, and production rollout remain held. Existing push delivery no longer includes message bodies in this candidate. No production service or data changed.

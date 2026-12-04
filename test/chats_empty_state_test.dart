@@ -4,20 +4,12 @@ import 'package:blab/features/chats/chats_screen.dart';
 import 'package:blab/l10n/l10n.dart';
 import 'package:blab/shared/data/languages.dart';
 import 'package:blab/shared/models/chat.dart';
+import 'package:blab/shared/state/auth_state.dart';
 import 'package:blab/shared/state/chat_list_state.dart';
 import 'package:blab/shared/state/connectivity_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-class _FixedChatList extends ChatListNotifier {
-  _FixedChatList(this.chats);
-
-  final List<Chat> chats;
-
-  @override
-  Future<List<Chat>> build() async => chats;
-}
 
 Chat _chat() {
   final english = kBlabLanguages.firstWhere(
@@ -43,7 +35,10 @@ Future<void> _pumpChats(WidgetTester tester, List<Chat> chats) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        chatListProvider.overrideWith(() => _FixedChatList(chats)),
+        currentUserIdProvider.overrideWithValue('fixture-viewer'),
+        visibleChatListProvider(
+          'fixture-viewer',
+        ).overrideWithValue(AsyncData(chats)),
         onlineProvider.overrideWith((_) => Stream.value(true)),
       ],
       child: MaterialApp(

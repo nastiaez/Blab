@@ -11,8 +11,10 @@ import '../../app/theme.dart';
 import '../../app/app_messenger.dart';
 import '../../features/chat/widgets/chat_lifecycle_dialog.dart';
 import '../../shared/models/chat.dart';
+import '../../shared/services/chat_service.dart';
 import '../../shared/widgets/navigation/blab_navigation_bar.dart';
 import '../../l10n/l10n.dart';
+import '../../shared/state/auth_state.dart';
 import '../../shared/state/chat_list_state.dart';
 import '../../shared/widgets/blab_icon.dart';
 import '../../shared/widgets/offline_banner.dart';
@@ -27,7 +29,12 @@ class ChatsScreen extends ConsumerWidget {
   /// When true, always renders the empty state (used by dev preview route).
   final bool preview;
 
-  Future<bool> _delete(BuildContext context, WidgetRef ref, Chat chat) async {
+  Future<bool> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    Chat chat,
+    String? viewer,
+  ) async {
     final confirmed = await showChatLifecycleConfirmation(
       context,
       title: context.l10n.deleteChatQuestion,
@@ -36,12 +43,24 @@ class ChatsScreen extends ConsumerWidget {
           : context.l10n.deleteChatConfirmation,
       confirmLabel: context.l10n.deleteChat,
     );
-    if (!confirmed || !context.mounted) return false;
+    if (!confirmed ||
+        !context.mounted ||
+        viewer !=
+            chatsViewerId(
+              () => ref.read(supabaseClientProvider),
+              ref.read(currentUserIdProvider),
+            )) {
+      return false;
+    }
     try {
       await ref.read(chatListProvider.notifier).deleteChat(chat.id);
+      if (!context.mounted) return false;
       // A new incoming message may already have restored the personal row.
       // Do not animate that live conversation out of the list again.
-      return !(ref.read(chatListProvider).value?.any((c) => c.id == chat.id) ??
+      return !(ref
+              .read(visibleChatListProvider(viewer))
+              .value
+              ?.any((c) => c.id == chat.id) ??
           false);
     } catch (_) {
       if (context.mounted) showAppSnack(context.l10n.couldNotDeleteChat);
@@ -78,12 +97,24 @@ class ChatsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final chatsAsync = ref.watch(chatListProvider);
+    final viewer = preview
+        ? null
+        : chatsViewerId(
+            () => ref.watch(supabaseClientProvider),
+            ref.watch(currentUserIdProvider),
+          );
+    final chatsAsync = preview
+        ? const AsyncData(<Chat>[])
+        : ref.watch(visibleChatListProvider(viewer));
     final chats = chatsAsync.value;
-    final invitations = ref.watch(pendingGroupInvitationsProvider).value ?? [];
+    final invitationProvider = pendingGroupInvitationsProvider(viewer);
+    final invitations = viewer == null
+        ? const <PendingGroupInvitation>[]
+        : ref.watch(invitationProvider).value ?? [];
     final hasConfirmedEmptyList =
         preview || (chats != null && chats.isEmpty && invitations.isEmpty);
     return Scaffold(
+      key: ValueKey(viewer),
       resizeToAvoidBottomInset: false,
       backgroundColor: BlabColors.chatCanvas,
       appBar: BlabAppBar(
@@ -119,7 +150,7 @@ class ChatsScreen extends ConsumerWidget {
                 return RefreshIndicator(
                   color: BlabColors.brand,
                   onRefresh: () async {
-                    ref.invalidate(pendingGroupInvitationsProvider);
+                    ref.invalidate(invitationProvider);
                     await ref.read(chatListProvider.notifier).refresh();
                   },
                   child: ListView.separated(
@@ -142,12 +173,13 @@ class ChatsScreen extends ConsumerWidget {
                           CustomSemanticsAction(
                             label: context.l10n.deleteChat,
                           ): () =>
-                              _delete(context, ref, c),
+                              _delete(context, ref, c, viewer),
                         },
                         child: Dismissible(
                           key: ValueKey('delete-chat-${c.id}'),
                           direction: DismissDirection.endToStart,
-                          confirmDismiss: (_) => _delete(context, ref, c),
+                          confirmDismiss: (_) =>
+                              _delete(context, ref, c, viewer),
                           background: Container(
                             color: BlabColors.error,
                             alignment: Alignment.centerRight,
