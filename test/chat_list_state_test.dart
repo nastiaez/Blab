@@ -243,6 +243,15 @@ void main() {
 
       expect(chats.single.partnerName, 'Bob');
       expect(chats.single.lastMessage, 'Cached hello');
+      expect(
+        container
+            .read(visibleChatListProvider('alice'))
+            .value
+            ?.single
+            .lastMessage,
+        'Cached hello',
+      );
+      expect(container.read(visibleChatListProvider('bob')).hasValue, isFalse);
     },
   );
 

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:blab/features/chat/widgets/report_sheet.dart';
 import 'package:blab/shared/data/languages.dart';
 import 'package:blab/shared/models/chat.dart';
+import 'package:blab/shared/state/auth_state.dart';
 import 'package:blab/shared/state/chat_list_state.dart';
 
 BlabLanguage _lang(String code) =>
@@ -27,15 +28,6 @@ Chat _chat(String id, String partnerId) => Chat(
   timestamp: DateTime.parse('2026-06-09T00:00:00Z'),
   unreadCount: 0,
 );
-
-class _FixedChatList extends ChatListNotifier {
-  _FixedChatList(this.chats);
-
-  final List<Chat> chats;
-
-  @override
-  Future<List<Chat>> build() async => chats;
-}
 
 void main() {
   test('share targets exclude chats whose partner is blocked', () {
@@ -70,7 +62,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          chatListProvider.overrideWith(() => _FixedChatList(chats)),
+          currentUserIdProvider.overrideWithValue('fixture-viewer'),
+          visibleChatListProvider(
+            'fixture-viewer',
+          ).overrideWithValue(AsyncData(chats)),
           blockedUserIdsProvider.overrideWith((_) => Stream.value({'u2'})),
         ],
         child: const MaterialApp(

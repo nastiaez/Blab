@@ -32,7 +32,10 @@ void main() {
           chatServiceProvider.overrideWithValue(recipient),
         ],
       );
-      final sub = c.listen(pendingGroupInvitationsProvider, (_, _) {});
+      final sub = c.listen(
+        pendingGroupInvitationsProvider(bob.auth.currentUser!.id),
+        (_, _) {},
+      );
       final id = await owner.createGroup('Live inbox proof');
       addTearDown(() async {
         sub.close();
@@ -41,12 +44,16 @@ void main() {
         await owner.leaveGroup(id);
         await alice.dispose();
       });
-      await c.read(pendingGroupInvitationsProvider.future);
+      await c.read(
+        pendingGroupInvitationsProvider(bob.auth.currentUser!.id).future,
+      );
       Future<void> waitFor(bool expected) async {
         for (var i = 0; i < 150; i++) {
           final has =
               c
-                  .read(pendingGroupInvitationsProvider)
+                  .read(
+                    pendingGroupInvitationsProvider(bob.auth.currentUser!.id),
+                  )
                   .value
                   ?.any((x) => x.chatId == id) ??
               false;
@@ -59,7 +66,7 @@ void main() {
       await owner.sendGroupInvitations(id, [bob.auth.currentUser!.id]);
       await waitFor(true);
       final first = c
-          .read(pendingGroupInvitationsProvider)
+          .read(pendingGroupInvitationsProvider(bob.auth.currentUser!.id))
           .value!
           .singleWhere((x) => x.chatId == id);
       await recipient.rejectGroupInvitation(first.token);

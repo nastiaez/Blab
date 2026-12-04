@@ -89,7 +89,7 @@ void main() {
         ],
       );
       final subscription = container.listen(
-        pendingGroupInvitationsProvider,
+        pendingGroupInvitationsProvider('bob'),
         (_, _) {},
       );
       addTearDown(() async {
@@ -98,7 +98,7 @@ void main() {
         await service.inboxEvents.close();
       });
       expect(
-        await container.read(pendingGroupInvitationsProvider.future),
+        await container.read(pendingGroupInvitationsProvider('bob').future),
         isEmpty,
       );
       service.inbox = [
@@ -114,14 +114,14 @@ void main() {
       service.inboxEvents.add(null);
       await pumpEventQueue();
       expect(
-        await container.read(pendingGroupInvitationsProvider.future),
+        await container.read(pendingGroupInvitationsProvider('bob').future),
         hasLength(1),
       );
       service.inbox = [];
       service.inboxEvents.add(null);
       await pumpEventQueue();
       expect(
-        await container.read(pendingGroupInvitationsProvider.future),
+        await container.read(pendingGroupInvitationsProvider('bob').future),
         isEmpty,
       );
     },

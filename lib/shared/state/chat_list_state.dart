@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/languages.dart';
 import '../models/chat.dart';
@@ -21,6 +22,20 @@ final chatServiceProvider = Provider<ChatService>((ref) {
   }
   return service;
 });
+
+/// Match the transport's identity even before its auth event reaches Riverpod.
+String? chatsViewerId(SupabaseClient Function() client, String? observedId) {
+  try {
+    return client().auth.currentUser?.id;
+  } catch (_) {
+    return observedId; // No initialized SDK (for example, provider tests).
+  }
+}
+
+String? _readChatsViewer(Ref scope) => chatsViewerId(
+  () => scope.read(supabaseClientProvider),
+  scope.read(currentUserIdProvider),
+);
 
 Chat _rowToChat(Map<String, dynamic> r) {
   BlabLanguage lang(String code) => kBlabLanguages.firstWhere(
@@ -75,35 +90,63 @@ class ChatListNotifier extends AsyncNotifier<List<Chat>> {
   Timer? _refreshDebounce;
   Future<void>? _refreshInFlight;
   int _selectionRevision = 0;
+  String? _publishedViewer;
+  String? _buildViewer;
+
+  bool _isCurrent(Ref scope, String? viewer) =>
+      scope.mounted && _readChatsViewer(scope) == viewer && scope.mounted;
+
+  AsyncValue<List<Chat>> _visibleTo(
+    String viewer,
+    AsyncValue<List<Chat>> snapshot,
+  ) {
+    if (_publishedViewer == viewer) return snapshot;
+    if (_buildViewer == viewer && snapshot.hasError) {
+      return snapshot.unwrapPrevious();
+    }
+    return const AsyncLoading();
+  }
+
+  List<Chat>? _chatsFor(String? viewer) =>
+      _publishedViewer == viewer ? state.value : null;
+
+  LocalChatHistoryCache? _cacheFor(
+    LocalChatHistoryCache? cache,
+    String? viewer,
+  ) => cache?.userId == viewer ? cache : null;
 
   @override
   Future<List<Chat>> build() async {
-    // Rebuild on auth changes so sign-out/sign-in returns fresh chats
-    // scoped to the new user.
-    ref.watch(authSessionProvider);
-    final svc = ref.watch(chatServiceProvider);
-    final localCache = ref.watch(localChatHistoryCacheProvider);
-
-    _membershipsSub?.cancel();
-    _messagesSub?.cancel();
-    _translationsSub?.cancel();
-    _refreshDebounce?.cancel();
+    final scope = ref;
+    scope.watch(authSessionProvider);
+    scope.watch(currentUserIdProvider);
+    final viewer = _readChatsViewer(scope);
+    _buildViewer = viewer;
+    listenSelf((_, next) {
+      // Loading/error states can retain the previous account's value.
+      if (!next.isLoading && !next.hasError && next.hasValue) {
+        _publishedViewer = viewer;
+      }
+    });
+    final svc = scope.watch(chatServiceProvider);
+    final localCache = _cacheFor(
+      scope.watch(localChatHistoryCacheProvider),
+      viewer,
+    );
     // Subscribe to my chat_members changes so the list refreshes when a new
     // chat is created or a member leaves. Errors (e.g. transient network
     // drops) are swallowed — the next successful emission catches up.
-    _membershipsSub = svc.watchMyMemberships().listen(
-      (_) => _scheduleRefresh(),
-      onError: (Object _) {},
-    );
-    _messagesSub = svc.watchChatListMessageChanges().listen(
-      (_) => _scheduleRefresh(),
-      onError: (Object _) {},
-    );
-    _translationsSub = svc.watchChatListTranslationChanges().listen(
-      (_) => _scheduleRefresh(),
-      onError: (Object _) {},
-    );
-    ref.onDispose(() {
+    _membershipsSub = svc.watchMyMemberships().listen((_) {
+      if (_isCurrent(scope, viewer)) _scheduleRefresh();
+    }, onError: (Object _) {});
+    _messagesSub = svc.watchChatListMessageChanges().listen((_) {
+      if (_isCurrent(scope, viewer)) _scheduleRefresh();
+    }, onError: (Object _) {});
+    _translationsSub = svc.watchChatListTranslationChanges().listen((_) {
+      if (_isCurrent(scope, viewer)) _scheduleRefresh();
+    }, onError: (Object _) {});
+    scope.onDispose(() {
+      _refreshInFlight = null;
       _refreshDebounce?.cancel();
       _membershipsSub?.cancel();
       _messagesSub?.cancel();
@@ -111,19 +154,21 @@ class ChatListNotifier extends AsyncNotifier<List<Chat>> {
     });
 
     final cached = await localCache?.loadChats() ?? const <Chat>[];
+    if (!_isCurrent(scope, viewer)) return const [];
     if (cached.isNotEmpty) {
       // Paint the account-scoped snapshot first. A reachable server refreshes
       // it immediately after build; an unreachable one must not hold the
       // whole chat list behind the transport timeout (US-031 / FR-41).
       Future<void>.microtask(() async {
-        if (!ref.mounted) return;
-        await _refresh();
+        if (!_isCurrent(scope, viewer)) return;
+        await refresh();
       });
       return cached;
     }
 
     try {
       final rows = await svc.fetchChatList();
+      if (!_isCurrent(scope, viewer)) return const [];
       final chats = rows.map(_rowToChat).toList()
         ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
       unawaited(localCache?.saveChats(chats));
@@ -146,14 +191,20 @@ class ChatListNotifier extends AsyncNotifier<List<Chat>> {
     final active = _refreshInFlight;
     if (active != null) return active;
     final pending = _refresh();
-    _refreshInFlight = pending.whenComplete(() => _refreshInFlight = null);
-    return _refreshInFlight!;
+    late final Future<void> tracked;
+    tracked = pending.whenComplete(() {
+      if (identical(_refreshInFlight, tracked)) _refreshInFlight = null;
+    });
+    return _refreshInFlight = tracked;
   }
 
   /// US-027: an acknowledged choice survives an offline/stale list refresh.
   void confirmPracticeLanguageSelection(String chatId, BlabLanguage language) {
     _selectionRevision++;
-    final chats = state.value;
+    final scope = ref;
+    final viewer = _buildViewer;
+    if (!_isCurrent(scope, viewer)) return;
+    final chats = _chatsFor(viewer);
     if (chats == null) return;
     final updated = chats.map((chat) {
       if (chat.id != chatId || !chat.needsPracticeLanguageSelection) {
@@ -186,26 +237,41 @@ class ChatListNotifier extends AsyncNotifier<List<Chat>> {
       );
     }).toList();
     state = AsyncValue.data(updated);
-    unawaited(ref.read(localChatHistoryCacheProvider)?.saveChats(updated));
+    unawaited(
+      _cacheFor(
+        scope.read(localChatHistoryCacheProvider),
+        viewer,
+      )?.saveChats(updated),
+    );
   }
 
   Future<void> deleteChat(String chatId) async {
-    await ref.read(chatServiceProvider).deleteChat(chatId);
+    final scope = ref;
+    final viewer = _buildViewer;
+    if (!_isCurrent(scope, viewer)) return;
+    final cache = _cacheFor(scope.read(localChatHistoryCacheProvider), viewer);
+    await scope.read(chatServiceProvider).deleteChat(chatId);
+    if (!_isCurrent(scope, viewer)) return;
     _selectionRevision++;
-    final chats = state.value;
+    final chats = _chatsFor(viewer);
     if (chats != null) {
       final updated = chats.where((chat) => chat.id != chatId).toList();
       state = AsyncValue.data(updated);
-      await ref.read(localChatHistoryCacheProvider)?.saveChats(updated);
+      await cache?.saveChats(updated);
     }
-    await ref.read(localChatHistoryCacheProvider)?.clearChatHistory(chatId);
-    await refresh();
+    await cache?.clearChatHistory(chatId);
+    if (_isCurrent(scope, viewer)) await refresh();
   }
 
   Future<void> leaveChat(String chatId) async {
-    await ref.read(chatServiceProvider).leaveChat(chatId);
+    final scope = ref;
+    final viewer = _buildViewer;
+    if (!_isCurrent(scope, viewer)) return;
+    final cache = _cacheFor(scope.read(localChatHistoryCacheProvider), viewer);
+    await scope.read(chatServiceProvider).leaveChat(chatId);
+    if (!_isCurrent(scope, viewer)) return;
     _selectionRevision++;
-    final chats = state.value;
+    final chats = _chatsFor(viewer);
     if (chats != null) {
       final updated = chats
           .map(
@@ -214,9 +280,9 @@ class ChatListNotifier extends AsyncNotifier<List<Chat>> {
           )
           .toList();
       state = AsyncValue.data(updated);
-      await ref.read(localChatHistoryCacheProvider)?.saveChats(updated);
+      await cache?.saveChats(updated);
     }
-    await refresh();
+    if (_isCurrent(scope, viewer)) await refresh();
   }
 
   void _scheduleRefresh() {
@@ -225,19 +291,25 @@ class ChatListNotifier extends AsyncNotifier<List<Chat>> {
   }
 
   Future<void> _refresh() async {
-    final svc = ref.read(chatServiceProvider);
-    final localCache = ref.read(localChatHistoryCacheProvider);
+    final scope = ref;
+    final viewer = _buildViewer;
+    if (!_isCurrent(scope, viewer)) return;
+    final svc = scope.read(chatServiceProvider);
+    final localCache = _cacheFor(
+      scope.read(localChatHistoryCacheProvider),
+      viewer,
+    );
     try {
-      while (ref.mounted) {
+      while (_isCurrent(scope, viewer)) {
         final selectionRevision = _selectionRevision;
         final rows = await svc.fetchChatList();
-        if (!ref.mounted) return;
+        if (!_isCurrent(scope, viewer)) return;
         // US-027: never replace an acknowledged choice with a pre-save snapshot.
         if (selectionRevision != _selectionRevision) continue;
         final chats = rows.map(_rowToChat).toList()
           ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
         final changedGroups = <String>[];
-        for (final old in state.asData?.value ?? const <Chat>[]) {
+        for (final old in _chatsFor(viewer) ?? const <Chat>[]) {
           if (!old.isGroup) continue;
           final current = chats
               .where((entry) => entry.id == old.id)
@@ -248,8 +320,9 @@ class ChatListNotifier extends AsyncNotifier<List<Chat>> {
                   .read(pendingSendsProvider(old.id).notifier)
                   .discardForMembershipChange();
             }
+            if (!_isCurrent(scope, viewer)) return;
             await localCache?.clearChatHistory(old.id);
-            if (!ref.mounted) return;
+            if (!_isCurrent(scope, viewer)) return;
             changedGroups.add(old.id);
           }
         }
@@ -263,14 +336,16 @@ class ChatListNotifier extends AsyncNotifier<List<Chat>> {
         return;
       }
     } catch (e, st) {
+      if (!_isCurrent(scope, viewer)) return;
       if (kDebugMode) {
         debugPrint('Chat list refresh failed: type=${e.runtimeType}, error=$e');
         debugPrintStack(stackTrace: st);
       }
       // If we already have data, keep showing it on transient errors
       // (e.g. offline). Only surface the error when we have nothing yet.
-      if (state.hasValue) return;
+      if (_chatsFor(viewer) != null) return;
       final cached = await localCache?.loadChats() ?? const <Chat>[];
+      if (!_isCurrent(scope, viewer) || _chatsFor(viewer) != null) return;
       if (cached.isNotEmpty) {
         state = AsyncValue.data(cached);
       } else {
@@ -283,6 +358,14 @@ class ChatListNotifier extends AsyncNotifier<List<Chat>> {
 final chatListProvider = AsyncNotifierProvider<ChatListNotifier, List<Chat>>(
   ChatListNotifier.new,
 );
+
+/// Presentation must check snapshot ownership before using retained data.
+final visibleChatListProvider = Provider.autoDispose
+    .family<AsyncValue<List<Chat>>, String?>((ref, viewer) {
+      if (viewer == null) return const AsyncLoading();
+      final snapshot = ref.watch(chatListProvider);
+      return ref.watch(chatListProvider.notifier)._visibleTo(viewer, snapshot);
+    });
 
 /// Realtime set of user ids the current user has blocked. Empty when
 /// signed-out or on error. Step 3.6a.
@@ -298,8 +381,8 @@ final blockedUserIdsProvider = StreamProvider<Set<String>>((ref) {
 
 /// Drop chats whose partner the user has blocked from surfaces that can send
 /// immediately, such as the Android share-photo picker. The primary Chats
-/// screen intentionally renders [chatListProvider] directly so a blocked
-/// conversation remains available as its recovery surface.
+/// screen intentionally keeps blocked conversations available as a recovery
+/// surface.
 List<Chat> filterShareableChats(List<Chat> chats, Set<String> blocked) => chats
     .where(
       (c) =>
