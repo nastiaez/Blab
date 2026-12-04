@@ -1882,7 +1882,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get practiceAiConsentBody =>
-      'If you allow it, Blab sends messages you write to third-party AI providers for translation and corrections. You can turn this off anytime in Settings.';
+      'If you allow it, Blab sends eligible messages you write in Practice to Vercel and OpenAI for translation and corrections. By allowing, you agree not to include anyone’s sensitive personal information, like health details, financial account details, or government IDs. You can turn AI off anytime in Settings.';
 
   @override
   String get practiceAiConsentDetails => 'Learn how Blab handles your data';
@@ -1908,7 +1908,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get practiceAiDetailsDataBody =>
-      'If you allow AI for Practice Mode, Blab sends text from messages you write to third-party AI providers for translation and corrections.';
+      'Practice AI sends eligible messages you write, plus the language settings needed for translation, to Vercel AI Gateway and OpenAI. Reports go to Blab’s moderation team, not to the translator.';
 
   @override
   String get practiceAiDetailsChoiceTitle => 'Your choice';

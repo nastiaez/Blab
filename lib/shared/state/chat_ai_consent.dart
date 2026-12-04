@@ -5,6 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_state.dart';
 
+// Bump with the server when the Practice sharing notice materially changes.
+const _practiceNoticeVersion = 1;
+
 /// Separate permissions: a translation-only choice never authorizes
 /// corrections or entry into Practice.
 class ChatAiConsent {
@@ -64,8 +67,8 @@ class _SupabaseChatAiConsentService implements ChatAiConsentService {
   @override
   Future<ChatAiConsent> setPractice(String userId, bool allowed) => _rpc(
     userId,
-    'set_chat_ai_consent',
-    params: {'p_scope': 'practice', 'p_allowed': allowed},
+    'set_practice_ai_consent',
+    params: {'p_allowed': allowed, 'p_notice_version': _practiceNoticeVersion},
   );
 }
 

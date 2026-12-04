@@ -2,6 +2,11 @@ import {
   PRACTICE_AI_DENIED,
   practiceDispatchGuard,
 } from "../_shared/chat_ai_dispatch.ts";
+import {
+  VERCEL_PRACTICE_INACTIVE,
+  VERCEL_QA_REQUIRED,
+  vercelPracticeGate,
+} from "./vercel_qa_fixture.ts";
 import { withLeaseGuard } from "./lease_guard.ts";
 import { isMentionIntegrityFailure } from "../translate-message/mention_identity.ts";
 import { commitGroupViewers, commitViewers } from "./commit_viewers.ts";
@@ -10,7 +15,10 @@ import {
   type PreparedViewer,
 } from "../translate-message/single_call.ts";
 import { providerCredentials } from "../translate-message/contract.ts";
-import { SINGLE_CALL_POLICY } from "../translate-message/rulebook.ts";
+import {
+  SINGLE_CALL_POLICY,
+  TRANSLATION_DECLINED,
+} from "../translate-message/rulebook.ts";
 import { planJobOutcome } from "./contract.ts";
 import {
   generateGroupOutputs,
@@ -175,6 +183,15 @@ export async function runMessageBatch(
         ).join("");
         if (digest !== source.sourceHash) {
           throw new Error("invalid_preparation");
+        }
+        if (credential.provider === "vercel") {
+          const denied = vercelPracticeGate(
+            Deno.env.get("BLAB_VERCEL_PRACTICE_MODE"),
+            Deno.env.get("BLAB_VERCEL_QA_FIXTURE"),
+            vs,
+            Date.now(),
+          );
+          if (denied) throw new Error(denied);
         }
         const keys = new Set(vs.map((v) => v.key));
         credential.dispatchGuard = practiceDispatchGuard(
@@ -347,9 +364,12 @@ export async function runMessageBatch(
         : undefined;
       const jobReason = failure ?? reason;
       const outcome = planJobOutcome({
-        status: jobReason === PRACTICE_AI_DENIED
+        status: jobReason === PRACTICE_AI_DENIED ||
+            jobReason === VERCEL_QA_REQUIRED ||
+            jobReason === VERCEL_PRACTICE_INACTIVE
           ? 409
-          : isMentionIntegrityFailure(jobReason)
+          : jobReason === TRANSLATION_DECLINED ||
+              isMentionIntegrityFailure(jobReason)
           ? 422
           : /^provider_http_\d{3}$/.test(reason)
           ? Number(reason.slice(-3))

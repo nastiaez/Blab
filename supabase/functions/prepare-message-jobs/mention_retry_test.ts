@@ -3,6 +3,7 @@ import { runMessageBatch } from "./single_call_worker.ts";
 import { generateMessageOnce } from "../translate-message/single_call.ts";
 import { compactPlan } from "../translate-message/compact_request.ts";
 import { isMentionIntegrityFailure } from "../translate-message/mention_identity.ts";
+import { TRANSLATION_DECLINED } from "../translate-message/rulebook.ts";
 
 for (const group of [false, true]) {
   for (
@@ -14,6 +15,7 @@ for (const group of [false, true]) {
       "altered",
       "valid",
       "transport",
+      "declined",
     ]
   ) {
     Deno.test(`${group ? "group" : "direct"} ${fault}: integrity stops once, healthy viewers persist`, async () => {
@@ -111,6 +113,13 @@ for (const group of [false, true]) {
               if (fault === "transport") {
                 return new Response("", { status: 503 });
               }
+              if (fault === "declined") {
+                return Response.json({
+                  choices: [{
+                    message: { content: '{"sentences":[],"help":[]}' },
+                  }],
+                });
+              }
               const body = JSON.parse(String(init?.body));
               const source = JSON.parse(body.messages[1].content).message;
               assert(!body.messages[1].content.includes("Aswin Ranganathan"));
@@ -151,6 +160,16 @@ for (const group of [false, true]) {
       if (fault === "transport") {
         assertEquals(finishes.length, 3);
         assert(finishes.every((f) => f.p_payload.outcome === "retry"));
+      } else if (fault === "declined") {
+        assertEquals(commits.length, 0);
+        assertEquals(finishes.length, 3);
+        for (const finish of finishes) {
+          assertEquals(finish.p_payload, {
+            outcome: "failed",
+            reason: TRANSLATION_DECLINED,
+            delaySeconds: 0,
+          });
+        }
       } else if (fault === "valid") {
         assertEquals(finishes.length, 0);
         assertEquals(commits.length, 3);

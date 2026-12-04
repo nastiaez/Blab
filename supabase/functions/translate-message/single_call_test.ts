@@ -1,5 +1,5 @@
 import { compactPlan } from "./compact_request.ts";
-import { WORD_HELP_POLICY } from "./rulebook.ts";
+import { TRANSLATION_DECLINED, WORD_HELP_POLICY } from "./rulebook.ts";
 import {
   boundedContext,
   generateMessageOnce,
@@ -137,6 +137,33 @@ Deno.test("one fetch produces both independently targeted viewer results", async
       ),
       "new word help must carry its own metadata policy version",
     );
+  }
+});
+Deno.test("translation declines never produce text or an extra provider call", async () => {
+  for (
+    const choice of [
+      { message: { content: '{"sentences":[],"help":[]}' } },
+      { message: { refusal: "synthetic refusal" } },
+      {
+        finish_reason: "content_filter",
+        message: { content: "partial output" },
+      },
+    ]
+  ) {
+    let calls = 0;
+    let reason: unknown;
+    try {
+      await generateMessageOnce([viewer], credential, async (_url, init) => {
+        calls++;
+        const body = JSON.parse(String(init?.body));
+        assert(body.messages[0].content.includes("Never answer the message"));
+        assert(body.messages[0].content.includes("do not echo the message"));
+        return Response.json({ choices: [choice] });
+      });
+    } catch (error) {
+      reason = (error as Error).message;
+    }
+    assert(reason === TRANSLATION_DECLINED && calls === 1);
   }
 });
 Deno.test("provider failure cannot trigger an in-request retry or hedge", async () => {
