@@ -2,12 +2,83 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:blab/app/early_opening.dart';
+import 'package:blab/app/native_opening_handoff.dart';
 import 'package:blab/features/onboarding/widgets/blab_wordmark_animation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('a missing Android splash reply does not strand first launch', (
+    tester,
+  ) async {
+    const channel = MethodChannel('blab/startup');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final reply = Completer<void>();
+    messenger.setMockMethodCallHandler(channel, (_) => reply.future);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    var initialized = 0;
+    final stages = <String>[];
+    late VoidCallback ready;
+    await tester.pumpWidget(
+      EarlyOpening(
+        trace: stages.add,
+        firstPaint: waitForNativeOpeningHandoff(trace: stages.add),
+        initialize: () async {
+          initialized++;
+        },
+        application: (callback) {
+          ready = callback;
+          return const MaterialApp(home: Text('Welcome'));
+        },
+      ),
+    );
+    await tester.pump(
+      nativeOpeningHandoffDeadline - const Duration(milliseconds: 1),
+    );
+    expect(initialized, 0);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+    expect(stages, contains('native-opening-timeout'));
+    expect(initialized, 1);
+    ready();
+    await tester.pump();
+    expect(find.byType(BlabWordmarkAnimation), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(BlabWordmarkAnimation), findsNothing);
+    expect(find.text('Welcome'), findsOneWidget);
+
+    reply.complete();
+    await tester.pump();
+    expect(initialized, 1);
+    expect(
+      stages.where((stage) => stage == 'destination-visible'),
+      hasLength(1),
+    );
+    expect(stages, isNot(contains('native-opening-visible')));
+  });
+
+  testWidgets('a normal Android splash reply adds no fallback delay', (
+    tester,
+  ) async {
+    const channel = MethodChannel('blab/startup');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final stages = <String>[];
+    var done = false;
+    unawaited(
+      waitForNativeOpeningHandoff(trace: stages.add).then((_) {
+        done = true;
+      }),
+    );
+    await tester.pump();
+    expect(done, isTrue);
+    expect(stages, ['native-opening-request', 'native-opening-visible']);
+  });
   testWidgets('first frame precedes initialization; slow loading holds logo', (
     tester,
   ) async {
