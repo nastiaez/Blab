@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Separate from flutter_native_splash output so regenerating it preserves Blab's opening frame. -->
+    <style name="BlabLaunchTheme" parent="@style/LaunchTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/blab_native_wordmark</item>
+    </style>
+</resources>
