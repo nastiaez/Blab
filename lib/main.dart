@@ -13,6 +13,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import 'app/app_messenger.dart';
 import 'app/early_opening.dart';
+import 'app/native_opening_handoff.dart';
 import 'features/onboarding/onboarding_bootstrap_screen.dart';
 import 'app/email_change_feedback.dart';
 import 'app/router.dart';
@@ -192,12 +193,10 @@ Future<void> _initializeAndRunApp() async {
 
 Future<void> _waitForOpeningVisibility() async {
   await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+  _startupTrace('opening-first-raster');
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    await const MethodChannel(
-      'blab/startup',
-    ).invokeMethod<void>('awaitVisible');
+    await waitForNativeOpeningHandoff(trace: _startupTrace);
   }
-  _startupTrace('native-opening-visible');
 }
 
 Future<void> _initializeAppServices() async {
