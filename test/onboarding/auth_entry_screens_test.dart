@@ -144,6 +144,36 @@ void main() {
     expect(request?.name, isEmpty);
   });
 
+  testWidgets('pending email signup does not report authentication', (t) async {
+    String? pending;
+    var authenticated = false;
+    await t.pumpWidget(
+      _app(
+        EmailAuthScreen(
+          mode: AuthMode.signUp,
+          onBack: () {},
+          onAuthenticated: () async {
+            authenticated = true;
+          },
+          onPendingSignup: (email) async {
+            pending = email;
+          },
+          onForgotPassword: (_) {},
+          onExistingAccount: (_) {},
+        ),
+        emailAuth: (request) async {
+          expect(request.handlePendingSignup, isTrue);
+          throw SignupCodeRequired();
+        },
+      ),
+    );
+    await t.enterText(find.byType(TextField).first, 'qa@example.com');
+    await t.enterText(find.byType(TextField).last, 'password123');
+    await t.tap(find.text('Create account'));
+    await t.pumpAndSettle();
+    expect(authenticated, isFalse);
+    expect(pending, 'qa@example.com');
+  });
   testWidgets('email auth exposes correct autofill hints and keyboard flow', (
     tester,
   ) async {

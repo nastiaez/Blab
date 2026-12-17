@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import '../features/auth/email_code_screen.dart';
 import '../shared/services/account_transition_gate.dart';
 import '../shared/data/app_channel.dart';
 import 'dart:async';
@@ -229,7 +231,29 @@ final GoRouter blabRouter = GoRouter(
         return '/${uri.host}${uri.path}';
       }
     }
-    final signedIn = _currentSessionOrNull() != null;
+    final session = _currentSessionOrNull();
+    final signedIn = session != null;
+    if (loc == '/bootstrap' ||
+        loc == '/auth/verify-email' ||
+        loc == '/auth/finish-email-signup') {
+      final prefs = await SharedPreferences.getInstance();
+      final pending = prefs.getString(_pendingSignupKey);
+      if (pending != null &&
+          session != null &&
+          session.user.email?.toLowerCase() == pending.toLowerCase() &&
+          session.user.emailConfirmedAt != null) {
+        if (loc != '/auth/finish-email-signup') {
+          return '/auth/finish-email-signup';
+        }
+      } else if (pending != null && !signedIn) {
+        if (loc != '/auth/verify-email') return '/auth/verify-email';
+      } else {
+        if (pending != null && signedIn) await prefs.remove(_pendingSignupKey);
+        if (loc != '/bootstrap') {
+          return signedIn ? '/bootstrap' : '/auth/signup/email';
+        }
+      }
+    }
     if (!signedIn &&
         (loc == '/auth/signup' || loc.startsWith('/auth/signup/'))) {
       final draft = await LanguageDraftStore().guest();
@@ -416,6 +440,58 @@ final GoRouter blabRouter = GoRouter(
       path: '/auth/login',
       builder: (context, state) =>
           _authMethodRoute(context: context, mode: AuthMode.logIn),
+    ),
+    _blabRoute(
+      path: '/auth/finish-email-signup',
+      builder: (_, _) => const _FinishSignup(),
+    ),
+    _blabRoute(
+      path: '/auth/verify-email',
+      builder: (context, state) => FutureBuilder<SharedPreferences>(
+        future: SharedPreferences.getInstance(),
+        builder: (context, snapshot) {
+          final prefs = snapshot.data;
+          final email = prefs?.getString(_pendingSignupKey);
+          if (email == null || prefs == null) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return EmailCodeScreen(
+            email: email,
+            verify: (code) async {
+              final result = await AccountTransitionGate.run(
+                () => Supabase.instance.client.auth.verifyOTP(
+                  email: email,
+                  token: code,
+                  type: OtpType.signup,
+                ),
+              );
+              if (result.session == null) {
+                throw StateError('Missing verified session');
+              }
+              if (context.mounted) context.go('/auth/finish-email-signup');
+            },
+            resend: () async {
+              await Supabase.instance.client.auth.resend(
+                type: OtpType.signup,
+                email: email,
+              );
+            },
+            changeEmail: () async {
+              await prefs.remove(_pendingSignupKey);
+              if (context.mounted) {
+                context.go(
+                  Uri(
+                    path: '/auth/signup/email',
+                    queryParameters: {'email': email},
+                  ).toString(),
+                );
+              }
+            },
+          );
+        },
+      ),
     ),
     _blabRoute(
       path: '/auth/signup/email',
@@ -868,6 +944,66 @@ Widget _authMethodRoute({
   );
 }
 
+const _pendingSignupKey = 'pending_email_signup_v1';
+
+class _FinishSignup extends StatefulWidget {
+  const _FinishSignup();
+  @override
+  State<_FinishSignup> createState() => _FinishSignupState();
+}
+
+class _FinishSignupState extends State<_FinishSignup> {
+  bool failed = false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) finish();
+    });
+  }
+
+  Future<void> finish() async {
+    setState(() => failed = false);
+    try {
+      await _finishEmailAuth(context, AuthMode.signUp, pending: true);
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _ProfileLoadingScreen(error: failed, onRetry: finish);
+}
+
+Future<void> _finishEmailAuth(
+  BuildContext context,
+  AuthMode mode, {
+  bool pending = false,
+}) async {
+  final container = ProviderScope.containerOf(context);
+  await queueGuestInterfaceLanguageSync(
+    isNewAccount: mode == AuthMode.signUp,
+    userId: container.read(supabaseAuthServiceProvider).currentUser?.id,
+  );
+  await _bindGuestLanguageChoices(
+    container.read(supabaseAuthServiceProvider).currentUser,
+    emailSignup: mode == AuthMode.signUp,
+  );
+  container.invalidate(languageDraftProvider);
+  try {
+    await container.read(profileServiceProvider).acknowledgeOnboarding();
+  } catch (_) {
+    if (pending) rethrow; // Retry setup rather than replaying the introduction.
+  }
+  container.invalidate(currentProfileProvider);
+  container.invalidate(onboardingDestinationProvider);
+  if (pending) {
+    await (await SharedPreferences.getInstance()).remove(_pendingSignupKey);
+  }
+  if (context.mounted) context.go('/bootstrap');
+}
+
 Widget _emailAuthRoute({
   required BuildContext context,
   required GoRouterState state,
@@ -878,26 +1014,14 @@ Widget _emailAuthRoute({
     initialEmail: state.uri.queryParameters['email'],
     onBack: () =>
         context.go(mode == AuthMode.signUp ? '/auth/signup' : '/auth/login'),
-    onAuthenticated: () async {
-      final container = ProviderScope.containerOf(context);
-      await queueGuestInterfaceLanguageSync(
-        isNewAccount: mode == AuthMode.signUp,
-        userId: container.read(supabaseAuthServiceProvider).currentUser?.id,
-      );
-      await _bindGuestLanguageChoices(
-        container.read(supabaseAuthServiceProvider).currentUser,
-        emailSignup: mode == AuthMode.signUp,
-      );
-      container.invalidate(languageDraftProvider);
-      try {
-        await container.read(profileServiceProvider).acknowledgeOnboarding();
-      } catch (_) {
-        // Bootstrap will safely replay the introduction.
-      }
-      container.invalidate(currentProfileProvider);
-      container.invalidate(onboardingDestinationProvider);
-      if (context.mounted) context.go('/bootstrap');
-    },
+    onPendingSignup: mode != AuthMode.signUp
+        ? null
+        : (email) async {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(_pendingSignupKey, email);
+            if (context.mounted) context.go('/auth/verify-email', extra: email);
+          },
+    onAuthenticated: () => _finishEmailAuth(context, mode),
     onForgotPassword: (email) => context.push(
       Uri(
         path: '/auth/forgot',

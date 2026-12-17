@@ -23,6 +23,8 @@ import '../../shared/widgets/forms/blab_password_field.dart';
 import 'widgets/password_strength.dart';
 import 'widgets/sso_buttons.dart';
 
+class SignupCodeRequired implements Exception {}
+
 enum AuthMode { signUp, logIn }
 
 class EmailAuthRequest {
@@ -32,8 +34,10 @@ class EmailAuthRequest {
     required this.email,
     required this.password,
     this.interfaceLanguage = 'en',
+    this.handlePendingSignup = false,
   });
 
+  final bool handlePendingSignup;
   final AuthMode mode;
   final String name;
   final String email;
@@ -47,12 +51,16 @@ final emailAuthActionProvider = Provider<EmailAuthAction>((ref) {
   final auth = ref.watch(supabaseAuthServiceProvider);
   return (request) async {
     if (request.mode == AuthMode.signUp) {
-      await auth.signUp(
+      final response = await auth.signUp(
         name: request.name,
         email: request.email,
         password: request.password,
         interfaceLanguage: request.interfaceLanguage,
+        useSignupCode: request.handlePendingSignup,
       );
+      if (request.handlePendingSignup && response.session == null) {
+        throw SignupCodeRequired();
+      }
     } else {
       await auth.signIn(email: request.email, password: request.password);
     }

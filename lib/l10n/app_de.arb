@@ -1,4 +1,10 @@
 {
+  "enterSignupCode": "Bestätigungscode eingeben",
+  "signupCodeSentTo": "Wir haben einen sechsstelligen Code gesendet an",
+  "resendSignupCode": "Code erneut senden",
+  "codeVerifying": "Wird überprüft…",
+  "codeInvalid": "Der Code ist ungültig oder abgelaufen. Fordere einen neuen an.",
+
   "@@locale": "de",
   "appName": "Blab",
   "wordHelpPending": "Die Worthilfe ist noch nicht verfügbar.",

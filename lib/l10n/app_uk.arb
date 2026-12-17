@@ -1,4 +1,10 @@
 {
+  "enterSignupCode": "Введіть код підтвердження",
+  "signupCodeSentTo": "Ми надіслали шестизначний код на",
+  "resendSignupCode": "Надіслати код ще раз",
+  "codeVerifying": "Перевіряємо…",
+  "codeInvalid": "Код недійсний або застарілий. Запросіть новий.",
+
   "@@locale": "uk",
   "appName": "Blab",
   "wordHelpPending": "Пояснення слова ще не готове.",

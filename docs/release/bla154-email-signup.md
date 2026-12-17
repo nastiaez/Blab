@@ -1,0 +1,8 @@
+# BLA-154: email signup verification
+Release preparation only. Do not distribute or change live Auth configuration without release approval.
+
+1. Publish the transparent curly wordmark from web/email/blab-curly.png to the exact HTTPS URL in supabase/templates/confirmation.html. Verify an anonymous GET returns the PNG (not the landing page); preview the actual email in Gmail and Apple Mail.
+2. Snapshot the target project's existing confirmation subject, template and settings privately for rollback. Update only the confirmation template and subject. Require email confirmation and six-digit tokens; do not blanket-push local config. Password reset and email change templates are separate.
+3. Deploy the compatibility template BEFORE distributing the new native clients: signups marked with signup_confirmation_flow=email_code_v1 receive a code; unmarked clients and legacy entry points retain a confirmation link. The metadata flag chooses presentation only; Supabase still verifies identity. Smoke-test both with synthetic recipients. Keep the compatibility template in place while code-based clients remain installed; indiscriminately reverting to link-only strands them.
+4. Test signup on iPhone and Android: finish intro/language choices, enter fresh email/password, switch to Mail and back, cold reopen, verify a new code, arrive at first unfinished profile step without replaying intro or logging in again. Include wrong/expired code, retry, resend, changing an address, and opening mail on another device. Do not record tokens, passwords or session data.
+5. Native packaging: use only the authorized release checkout, correct signing identities, existing private tester audiences and reviewed builds. A staging simulator or debug APK is not a distributable release.

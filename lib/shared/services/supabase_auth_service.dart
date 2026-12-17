@@ -34,6 +34,7 @@ class SupabaseAuthService {
     required String email,
     required String password,
     String interfaceLanguage = 'en',
+    bool useSignupCode = false,
   }) {
     return AccountTransitionGate.run(
       () => _auth.signUp(
@@ -42,6 +43,7 @@ class SupabaseAuthService {
         data: {
           'name': name.trim(),
           'interface_language': interfaceLanguage,
+          if (useSignupCode) 'signup_confirmation_flow': 'email_code_v1',
           if (name.trim().isEmpty) 'onboarding_name_blank': true,
         },
       ),

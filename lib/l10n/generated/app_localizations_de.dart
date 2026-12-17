@@ -9,6 +9,23 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get enterSignupCode => 'Bestätigungscode eingeben';
+
+  @override
+  String get signupCodeSentTo =>
+      'Wir haben einen sechsstelligen Code gesendet an';
+
+  @override
+  String get resendSignupCode => 'Code erneut senden';
+
+  @override
+  String get codeVerifying => 'Wird überprüft…';
+
+  @override
+  String get codeInvalid =>
+      'Der Code ist ungültig oder abgelaufen. Fordere einen neuen an.';
+
+  @override
   String get appName => 'Blab';
 
   @override

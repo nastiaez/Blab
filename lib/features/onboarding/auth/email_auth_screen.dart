@@ -21,6 +21,7 @@ class EmailAuthScreen extends ConsumerStatefulWidget {
     required this.onForgotPassword,
     required this.onExistingAccount,
     this.initialEmail,
+    this.onPendingSignup,
     super.key,
   });
 
@@ -30,6 +31,7 @@ class EmailAuthScreen extends ConsumerStatefulWidget {
   final ValueChanged<String> onForgotPassword;
   final ValueChanged<String> onExistingAccount;
   final String? initialEmail;
+  final Future<void> Function(String)? onPendingSignup;
 
   @override
   ConsumerState<EmailAuthScreen> createState() => _EmailAuthScreenState();
@@ -87,12 +89,15 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
         EmailAuthRequest(
           mode: widget.mode,
           name: '',
+          handlePendingSignup: widget.onPendingSignup != null,
           email: _email.text,
           password: _password.text,
           interfaceLanguage: ref.read(interfaceLanguageProvider).code,
         ),
       );
       if (mounted) await widget.onAuthenticated();
+    } on SignupCodeRequired {
+      if (mounted) await widget.onPendingSignup!(_email.text.trim());
     } catch (error) {
       if (!mounted) return;
       final message = SupabaseAuthService.messageFor(error);

@@ -9,6 +9,21 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get enterSignupCode => 'Введіть код підтвердження';
+
+  @override
+  String get signupCodeSentTo => 'Ми надіслали шестизначний код на';
+
+  @override
+  String get resendSignupCode => 'Надіслати код ще раз';
+
+  @override
+  String get codeVerifying => 'Перевіряємо…';
+
+  @override
+  String get codeInvalid => 'Код недійсний або застарілий. Запросіть новий.';
+
+  @override
   String get appName => 'Blab';
 
   @override

@@ -9,6 +9,22 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get enterSignupCode => 'Enter verification code';
+
+  @override
+  String get signupCodeSentTo => 'We sent a 6-digit code to';
+
+  @override
+  String get resendSignupCode => 'Resend code';
+
+  @override
+  String get codeVerifying => 'Verifying…';
+
+  @override
+  String get codeInvalid =>
+      'That code didn’t work. Check it or request a new one.';
+
+  @override
   String get appName => 'Blab';
 
   @override

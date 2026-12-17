@@ -1,4 +1,10 @@
 {
+  "enterSignupCode": "Enter verification code",
+  "signupCodeSentTo": "We sent a 6-digit code to",
+  "resendSignupCode": "Resend code",
+  "codeVerifying": "Verifying…",
+  "codeInvalid": "That code didn’t work. Check it or request a new one.",
+
   "@@locale": "en",
   "appName": "Blab",
   "wordHelpPending": "Word help is not ready yet.",

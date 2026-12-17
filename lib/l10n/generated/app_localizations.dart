@@ -102,6 +102,36 @@ abstract class AppLocalizations {
     Locale('es'),
   ];
 
+  /// No description provided for @enterSignupCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter verification code'**
+  String get enterSignupCode;
+
+  /// No description provided for @signupCodeSentTo.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a 6-digit code to'**
+  String get signupCodeSentTo;
+
+  /// No description provided for @resendSignupCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend code'**
+  String get resendSignupCode;
+
+  /// No description provided for @codeVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying…'**
+  String get codeVerifying;
+
+  /// No description provided for @codeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That code didn’t work. Check it or request a new one.'**
+  String get codeInvalid;
+
   /// No description provided for @appName.
   ///
   /// In en, this message translates to:
