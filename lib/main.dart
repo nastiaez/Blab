@@ -272,19 +272,22 @@ class _PreparedApplicationState extends State<_PreparedApplication> {
   @override
   void initState() {
     super.initState();
-    blabRouter.routeInformationProvider.addListener(_checkRoute);
+    blabRouter.routerDelegate.addListener(_checkRoute);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkRoute());
   }
 
   void _checkRoute() {
-    if (blabRouter.routeInformationProvider.value.uri.path != '/bootstrap') {
+    // Listen to the resolved route: a cold-start redirect can leave the
+    // requested URI at /bootstrap while the verification screen is mounted.
+    final route = blabRouter.routerDelegate.currentConfiguration;
+    if (route.isNotEmpty && route.uri.path != '/bootstrap') {
       widget.onReady();
     }
   }
 
   @override
   void dispose() {
-    blabRouter.routeInformationProvider.removeListener(_checkRoute);
+    blabRouter.routerDelegate.removeListener(_checkRoute);
     super.dispose();
   }
 
