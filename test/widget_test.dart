@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:blab/app/router.dart';
 import 'package:blab/app/theme.dart';
@@ -17,6 +18,7 @@ void main() {
   testWidgets('Signed-out app boots into Welcome, not the dev menu', (
     WidgetTester tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     blabRouter.go('/bootstrap');
     await tester.pumpWidget(
       ProviderScope(
