@@ -2,11 +2,14 @@
 <!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your Blab verification code</title>
 <body style="margin:0;max-width:100%;background:#191a1b;color:#f7f5f0;font:16px/1.5 Arial,sans-serif">
 <main style="background:#242526;margin:0 12px;border-radius:16px;padding:32px 22px 26px">
-<img src="https://www.loveblab.com/email/blab-curly.png" alt="Blab" style="width:92px;">
+<img src="https://lwsscssuktjlmiqryfnq.supabase.co/storage/v1/object/public/blab-email-brand/blab-curly.png" alt="Blab" style="width:92px;">
 <p style="margin:28px 0 16px">Enter this verification code in Blab to finish signing up.</p>
 <div style="padding:18px 0;text-align:center;background:#302d2b;border-radius:12px;font-size:38px;letter-spacing:4px;color:#fff;font-variant-numeric:tabular-nums">{{ .Token }}</div>
 <p style="margin:28px 0 0;padding-top:18px;border-top:1px solid #44413f;color:#c3c2be;font-size:14px">Didn’t sign up for Blab? You can ignore this email.</p></main>
 </body>
 {{ else }}
-<p>Confirm your email address to finish signing up for Blab.</p><p><a href="{{ .ConfirmationURL }}">Confirm email address</a></p>
+<h2>Confirm your email address</h2>
+
+<p>Follow the link below to confirm this email address and finish signing up.</p>
+<p><a href="{{ .ConfirmationURL }}">Confirm email address</a></p>
 {{ end }}
