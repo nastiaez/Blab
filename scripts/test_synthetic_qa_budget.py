@@ -27,9 +27,10 @@ z=parallel('reserve-base-',reserve,ok=False);assert sum(t.returncode==0 for t in
 def dispatch(kind,key,nonce,job='null',lease='null'):
  return f"select public.qa_provider_dispatch('{M}','{H}','{kind}','{nonce}',{job},{lease})"
 assert val(sql('wrong-lease',service(dispatch('base','',nonce,f"'{J}'","gen_random_uuid()"))))=='f'
-sql('expire-lease',f"update public.message_preparation_jobs set locked_at=clock_timestamp()-interval '46 seconds' where id='{J}';")
-assert val(sql('expired-lease',service(dispatch('base','',nonce,f"'{J}'",f"'{L}'"))))=='f'
-sql('renew-fixture',f"update public.message_preparation_jobs set locked_at=clock_timestamp() where id='{J}';")
+# Probe expiry without committing a stale job for the recovery worker to reclaim.
+expired_probe = (f"update public.message_preparation_jobs set locked_at=clock_timestamp()-interval '46 seconds' where id='{J}';"
+                 + dispatch('base','',nonce,f"'{J}'",f"'{L}'"))
+assert val(sql('expired-lease', "begin;set local request.jwt.claims='{\"role\":\"service_role\"}';" + expired_probe + ";rollback;"))=='f'
 z=parallel('dispatch-base-',dispatch('base','',nonce,f"'{J}'",f"'{L}'"));assert sum(val(t)=='t' for t in z)==1
 assert sql('base-no-retry',service(reserve),False).returncode!=0
 
