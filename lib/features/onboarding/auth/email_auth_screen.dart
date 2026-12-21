@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -46,6 +47,8 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
   String? _emailError;
   String? _passwordError;
   String? _formError;
+  final _loginTap = TapGestureRecognizer();
+  bool _hideStrength = false;
   bool _existingAccount = false;
   bool _busy = false;
   bool _submittedOnce = false;
@@ -54,6 +57,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
 
   @override
   void dispose() {
+    _loginTap.dispose();
     _email.dispose();
     _password.dispose();
     _passwordFocus.dispose();
@@ -104,6 +108,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
       setState(() {
         _existingAccount =
             message == 'An account with this email already exists';
+        if (_existingAccount) _hideStrength = true;
         _formError = localizedAuthMessage(context.l10n, message);
       });
     } finally {
@@ -147,6 +152,11 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                       autofillHints: const [AutofillHints.email],
                       onSubmitted: (_) => _passwordFocus.requestFocus(),
                       onChanged: (value) {
+                        if (_existingAccount)
+                          setState(() {
+                            _existingAccount = false;
+                            _formError = null;
+                          });
                         if (_submittedOnce && _emailError != null) {
                           setState(() {
                             _emailError = _validEmail(value)
@@ -169,6 +179,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                           : const [AutofillHints.password],
                       onSubmitted: (_) => _submit(),
                       onChanged: (value) {
+                        _hideStrength = false;
                         if (_submittedOnce && _passwordError != null) {
                           setState(() {
                             _passwordError = value.isEmpty
@@ -183,12 +194,12 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                         }
                       },
                     ),
-                    if (_isSignUp)
+                    if (_isSignUp && !_hideStrength)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: PasswordGuidance(password: _password.text),
                       )
-                    else
+                    else if (!_isSignUp)
                       Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton(
@@ -213,27 +224,51 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                           ),
                         ),
                       ),
-                    if (_formError != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        _formError!,
-                        key: const Key('email-auth-form-error'),
-                        style: const TextStyle(
-                          color: OnboardingTheme.error,
-                          fontSize: 13,
-                        ),
-                      ),
-                      if (_existingAccount)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton(
-                            onPressed: () =>
-                                widget.onExistingAccount(_email.text.trim()),
-                            child: Text(context.l10n.logIn),
-                          ),
-                        ),
-                    ],
                     const SizedBox(height: 20),
+                    if (_formError != null) ...[
+                      if (_existingAccount && _isSignUp)
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text:
+                                    Localizations.localeOf(
+                                          context,
+                                        ).languageCode ==
+                                        'en'
+                                    ? 'An account already exists with this email. Use a different email or '
+                                    : '${_formError!} ',
+                              ),
+                              TextSpan(
+                                text:
+                                    Localizations.localeOf(
+                                          context,
+                                        ).languageCode ==
+                                        'en'
+                                    ? 'log in'
+                                    : context.l10n.logIn,
+                                style: const TextStyle(
+                                  decoration: TextDecoration.underline,
+                                ),
+                                recognizer: _loginTap
+                                  ..onTap = () => widget.onExistingAccount(
+                                    _email.text.trim(),
+                                  ),
+                              ),
+                              const TextSpan(text: '.'),
+                            ],
+                          ),
+                          key: const Key('existing-message'),
+                          style: const TextStyle(color: OnboardingTheme.error),
+                        )
+                      else
+                        Text(
+                          _formError!,
+                          key: const Key('email-auth-form-error'),
+                          style: const TextStyle(color: OnboardingTheme.error),
+                        ),
+                      const SizedBox(height: 8),
+                    ],
                     BlabButton.onboarding(
                       label: _isSignUp
                           ? context.l10n.createAccount

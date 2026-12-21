@@ -1028,12 +1028,7 @@ Widget _emailAuthRoute({
         queryParameters: {if (email.isNotEmpty) 'email': email},
       ).toString(),
     ),
-    onExistingAccount: (email) => context.go(
-      Uri(
-        path: '/auth/login/email',
-        queryParameters: {if (email.isNotEmpty) 'email': email},
-      ).toString(),
-    ),
+    onExistingAccount: (_) => context.go('/auth/login'),
   );
 }
 
