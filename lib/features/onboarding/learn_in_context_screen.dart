@@ -1,3 +1,4 @@
+import 'package:blab/shared/widgets/navigation/android_back_destination.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -141,7 +142,7 @@ class _LearnInContextScreenState extends State<LearnInContextScreen>
   @override
   Widget build(BuildContext context) {
     final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    return OnboardingScaffold(
+    final screen = OnboardingScaffold(
       body: Column(
         children: [
           SizedBox(
@@ -363,5 +364,6 @@ class _LearnInContextScreenState extends State<LearnInContextScreen>
         ],
       ),
     );
+    return AndroidBackDestination(onBack: widget.onBack, child: screen);
   }
 }

@@ -1,3 +1,4 @@
+import 'package:blab/shared/widgets/navigation/android_back_destination.dart';
 import '../../shared/widgets/surfaces/blab_section_label.dart';
 import '../../shared/widgets/selection/blab_language_chip.dart';
 import '../../shared/widgets/actions/blab_icon_button.dart';
@@ -39,7 +40,7 @@ class ProfileScreen extends ConsumerWidget {
     final displayName =
         profile.value?.displayName ?? emailLocal ?? context.l10n.profile;
 
-    return Scaffold(
+    final screen = Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: BlabColors.chatCanvas,
       appBar: BlabAppBar(
@@ -166,6 +167,10 @@ class ProfileScreen extends ConsumerWidget {
           if (index != 1) context.go(index == 0 ? '/chats' : '/profile');
         },
       ),
+    );
+    return AndroidBackDestination(
+      onBack: () => context.go('/chats'),
+      child: screen,
     );
   }
 }

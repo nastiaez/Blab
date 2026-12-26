@@ -13,6 +13,7 @@ import 'package:blab/shared/widgets/blab_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _PushGateway implements PushNotificationGateway {
@@ -52,6 +53,7 @@ class _PushGateway implements PushNotificationGateway {
 Future<void> _pumpProfile(
   WidgetTester tester, {
   required Locale locale,
+  GoRouter? router,
   double textScale = 1,
   bool pushSupported = false,
   KnownLanguages knownLanguages = const KnownLanguages(
@@ -76,25 +78,67 @@ Future<void> _pumpProfile(
           _PushGateway(isSupported: pushSupported),
         ),
       ],
-      child: MaterialApp(
-        locale: locale,
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        theme: blabTheme,
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
-        ),
-        home: const ProfileScreen(),
-      ),
+      child: router != null
+          ? MaterialApp.router(
+              routerConfig: router,
+              theme: blabTheme,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+            )
+          : MaterialApp(
+              locale: locale,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              theme: blabTheme,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(textScaler: TextScaler.linear(textScale)),
+                child: child!,
+              ),
+              home: const ProfileScreen(),
+            ),
     ),
   );
   await tester.pumpAndSettle();
 }
 
 void main() {
+  testWidgets(
+    'Android Back leaves a Profile detail first, then Profile for Chats',
+    (tester) async {
+      final router = GoRouter(
+        initialLocation: '/profile',
+        routes: [
+          GoRoute(
+            path: '/profile',
+            builder: (_, _) => const ProfileScreen(),
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (_, _) => const Scaffold(body: Text('Edit fixture')),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/chats',
+            builder: (_, _) => const Scaffold(body: Text('Chats fixture')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await _pumpProfile(tester, locale: const Locale('en'), router: router);
+      router.push('/profile/edit');
+      await tester.pumpAndSettle();
+      expect(find.text('Edit fixture'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Chats fixture'), findsOneWidget);
+    },
+  );
   testWidgets('Profile viewport ignores keyboard insets from another route', (
     tester,
   ) async {

@@ -1,3 +1,4 @@
+import 'package:blab/shared/widgets/navigation/android_back_destination.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,7 +132,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return OnboardingScaffold(
+    final screen = OnboardingScaffold(
       body: Column(
         children: [
           OnboardingFormTopBar(
@@ -292,5 +293,6 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
         ],
       ),
     );
+    return AndroidBackDestination(onBack: widget.onBack, child: screen);
   }
 }

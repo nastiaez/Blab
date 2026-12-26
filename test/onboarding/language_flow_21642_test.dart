@@ -116,6 +116,17 @@ void main() {
       await settle(t);
       expect(route, '/auth/signup');
       expect(find.byType(AuthMethodScreen), findsOneWidget);
+      for (final mode in ['signup', 'login']) {
+        blabRouter.go('/auth/$mode');
+        await settle(t);
+        await t.tap(find.text('Continue with email'));
+        await settle(t);
+        expect(route, '/auth/$mode/email');
+        await t.binding.handlePopRoute();
+        await settle(t);
+        expect(route, '/auth/$mode');
+      }
+
       await t.binding.handlePopRoute();
       await settle(t);
       expect(route, '/onboarding/understood-language');
@@ -134,6 +145,20 @@ void main() {
       await t.pump();
     },
   );
+  testWidgets('Android Back walks all three demos back to Welcome', (t) async {
+    await start(t, '/onboarding/grammar');
+    for (final parent in [
+      '/onboarding/context',
+      '/onboarding/learn',
+      '/onboarding/welcome',
+    ]) {
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(route, parent);
+    }
+    await t.pumpWidget(const SizedBox());
+    await t.pump();
+  });
   testWidgets('Skip bypasses only demos and never language selection', (
     t,
   ) async {
