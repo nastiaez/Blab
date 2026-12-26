@@ -1973,4 +1973,8 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get notNow => 'Nicht jetzt';
+
+  @override
+  String get signupUnavailable =>
+      'Die Registrierung konnte nicht abgeschlossen werden. Bitte versuche es gleich noch einmal.';
 }

@@ -683,5 +683,6 @@
   "practiceAiDetailsChoiceTitle": "Tú decides",
   "practiceAiDetailsChoiceBody": "Puedes seguir chateando en modo Normal sin dar este permiso. Desactívalo en cualquier momento en Ajustes → Privacidad.",
   "practiceAiConsentLoadError": "No se pudo cargar tu preferencia de IA.",
-  "notNow": "Ahora no"
+  "notNow": "Ahora no",
+  "signupUnavailable": "No pudimos completar el registro. Vuelve a intentarlo en un momento."
 }

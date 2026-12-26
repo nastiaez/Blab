@@ -4,6 +4,7 @@
   "region": "eu-west-1",
   "functions": {
     "delete-account": true,
+    "signup-submit": false,
     "translate-message": true,
     "prepare-message-jobs": true,
     "send-push": false,

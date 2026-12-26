@@ -29,6 +29,48 @@ class SupabaseAuthService {
 
   Stream<AuthState> get onAuthStateChange => _auth.onAuthStateChange;
 
+  /// Only a positive pending result is allowed to open email verification.
+  Future<void> submitCodeSignup(
+    String email,
+    String password,
+    String language,
+  ) async {
+    final response = await _client.functions
+        .invoke(
+          'signup-submit',
+          body: {
+            'email': email.trim(),
+            'password': password,
+            'language': language,
+          },
+        )
+        .timeout(const Duration(seconds: 45));
+    final result = response.data;
+    switch (result is Map ? result['result'] : null) {
+      case 'pending':
+        return;
+      case 'existing':
+        throw const AuthException(
+          'Already registered',
+          code: 'user_already_exists',
+        );
+      case 'limited':
+        throw const AuthException(
+          'Rate limit',
+          code: 'over_request_rate_limit',
+        );
+      case 'invalid_password':
+        throw const AuthException('Weak password', code: 'weak_password');
+      case 'invalid_email':
+        throw const AuthException(
+          'Invalid email',
+          code: 'email_address_invalid',
+        );
+      default:
+        throw StateError('Signup unavailable');
+    }
+  }
+
   Future<AuthResponse> signUp({
     required String name,
     required String email,

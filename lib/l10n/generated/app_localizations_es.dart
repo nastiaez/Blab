@@ -1964,4 +1964,8 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get notNow => 'Ahora no';
+
+  @override
+  String get signupUnavailable =>
+      'No pudimos completar el registro. Vuelve a intentarlo en un momento.';
 }

@@ -51,16 +51,20 @@ final emailAuthActionProvider = Provider<EmailAuthAction>((ref) {
   final auth = ref.watch(supabaseAuthServiceProvider);
   return (request) async {
     if (request.mode == AuthMode.signUp) {
-      final response = await auth.signUp(
+      if (request.handlePendingSignup) {
+        await auth.submitCodeSignup(
+          request.email,
+          request.password,
+          request.interfaceLanguage,
+        );
+        throw SignupCodeRequired();
+      }
+      await auth.signUp(
         name: request.name,
         email: request.email,
         password: request.password,
         interfaceLanguage: request.interfaceLanguage,
-        useSignupCode: request.handlePendingSignup,
       );
-      if (request.handlePendingSignup && response.session == null) {
-        throw SignupCodeRequired();
-      }
     } else {
       await auth.signIn(email: request.email, password: request.password);
     }

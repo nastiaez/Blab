@@ -49,6 +49,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
   String? _formError;
   final _loginTap = TapGestureRecognizer();
   bool _hideStrength = false;
+  bool _signupUnavailable = false;
   bool _existingAccount = false;
   bool _busy = false;
   bool _submittedOnce = false;
@@ -79,6 +80,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
           ? context.l10n.passwordMinLength
           : null;
       _formError = null;
+      _signupUnavailable = false;
       _existingAccount = false;
     });
   }
@@ -109,7 +111,18 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
         _existingAccount =
             message == 'An account with this email already exists';
         if (_existingAccount) _hideStrength = true;
-        _formError = localizedAuthMessage(context.l10n, message);
+        _signupUnavailable =
+            _isSignUp &&
+            !_existingAccount &&
+            !{
+              'Password must be at least 6 characters',
+              'Enter a valid email address',
+            }.contains(message);
+        _formError =
+            _signupUnavailable &&
+                message != 'Too many attempts. Try again later.'
+            ? context.l10n.signupUnavailable
+            : localizedAuthMessage(context.l10n, message);
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -152,11 +165,13 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                       autofillHints: const [AutofillHints.email],
                       onSubmitted: (_) => _passwordFocus.requestFocus(),
                       onChanged: (value) {
-                        if (_existingAccount)
+                        if (_existingAccount || _signupUnavailable) {
                           setState(() {
+                            _signupUnavailable = false;
                             _existingAccount = false;
                             _formError = null;
                           });
+                        }
                         if (_submittedOnce && _emailError != null) {
                           setState(() {
                             _emailError = _validEmail(value)
@@ -194,7 +209,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                         }
                       },
                     ),
-                    if (_isSignUp && !_hideStrength)
+                    if (_isSignUp && !_hideStrength && !_signupUnavailable)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: PasswordGuidance(password: _password.text),
@@ -226,34 +241,27 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                       ),
                     const SizedBox(height: 20),
                     if (_formError != null) ...[
-                      if (_existingAccount && _isSignUp)
+                      if (_isSignUp && _existingAccount)
                         Text.rich(
                           TextSpan(
                             children: [
                               TextSpan(
                                 text:
-                                    Localizations.localeOf(
-                                          context,
-                                        ).languageCode ==
-                                        'en'
-                                    ? 'An account already exists with this email. Use a different email or '
-                                    : '${_formError!} ',
+                                    '${_formError!}${_existingAccount ? "." : ""} ',
                               ),
                               TextSpan(
-                                text:
-                                    Localizations.localeOf(
-                                          context,
-                                        ).languageCode ==
-                                        'en'
-                                    ? 'log in'
-                                    : context.l10n.logIn,
+                                text: context.l10n.logIn,
                                 style: const TextStyle(
+                                  color: OnboardingTheme.error,
                                   decoration: TextDecoration.underline,
+                                  decorationColor: OnboardingTheme.error,
                                 ),
                                 recognizer: _loginTap
-                                  ..onTap = () => widget.onExistingAccount(
-                                    _email.text.trim(),
-                                  ),
+                                  ..onTap = _busy
+                                      ? null
+                                      : () => widget.onExistingAccount(
+                                          _email.text.trim(),
+                                        ),
                               ),
                               const TextSpan(text: '.'),
                             ],
@@ -267,7 +275,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                           key: const Key('email-auth-form-error'),
                           style: const TextStyle(color: OnboardingTheme.error),
                         ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: _isSignUp ? 24 : 8),
                     ],
                     BlabButton.onboarding(
                       label: _isSignUp

@@ -1938,4 +1938,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notNow => 'Not now';
+
+  @override
+  String get signupUnavailable =>
+      'We couldn’t complete signup. Please try again in a moment.';
 }

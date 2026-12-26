@@ -714,3 +714,19 @@ PrivateBEFOREINSERTchat_memberstriggerreadsdefaultforNEW.user_id(notcaller),appl
 Current local backend default implementation now verified with real email onboarding and correct rendered new DM/group on both Android emulator and signed iPhone simulator; see qa-artifacts/language-21725/REPORT.md. This supersedes earlier local-native BLOCKED boundaries, not hosted deployment/release gates. Keep profile invalidation out of confirmOnboardingNameAction until route completion has delivered bootstrap navigation; otherwise the observed name form may dispose before invoking onComplete. Atomic language confirmation resolves using validated returned server progress; presentation profile refresh occurs after destination delivery. Tests:124 current onboarding, clean analysis,9 simulator guard. Historical old visual golden excluded rather than regenerated. Direct chat-id replacement on the same mounted route is separate from verified list→conversation navigation and remains uncertified.
 
 BLA58 approved21075 ·20 November2026: optional short meaning uses a separate vocabulary request mode and account-scoped128-entry/256KiB/30day device cache, hashed exact context/occurrence identities and deletion fences; full details remain explicit-tap-only memory enrichment (128entries/1MiB), never accepted-package mutation. Interface/Known/Learning Language ownership unchanged. Exact cache, logout/deletion, hosted rollout and verification boundaries: [BLA58](../docs/bla58-word-loading.md). Local-only; no provider/deployment/release.
+
+BLA-153 · 26 December 2026: only the signed-out email-code signup submits to
+`signup-submit`. The server validates a complete form, rate-limits attempts,
+uses the normal email signup with an anonymous key, and classifies its accepted
+result with service-only database access. A pending signup must match the
+returned ID and have a confirmation timestamp. No directory lookup is exposed
+to app clients. Never log the body or password. Interface Language owns error
+copy; no learning-language preference changes. Deploy the scoped SQL and handler
+before any client distribution, without pushing global Auth configuration.
+Review 27669 supersedes 27658: keep the 24dp space above Create account and
+hide password strength in both error states. Both use a single inline Log in
+action leading to the normal login choices. Match the existing auth link style:
+underline and label use the same error-text color. No provider or alternate-email
+instruction; the email remains editable.
+
+Review 27675: the temporary failure has no login link; retain input and allow retry with Create account. Only a confirmed existing account shows Log in.

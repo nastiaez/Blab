@@ -1,3 +1,6 @@
+import 'package:flutter/rendering.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+import 'package:blab/features/auth/widgets/password_strength.dart';
 import 'package:blab/app/theme.dart';
 import 'package:blab/features/auth/auth_screen.dart';
 import 'package:blab/features/auth/forgot_password_screen.dart';
@@ -8,6 +11,22 @@ import 'package:blab/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+Future<void> tapInline(WidgetTester t, Key key, String label) async {
+  final r = t.renderObject<RenderParagraph>(
+    find.descendant(of: find.byKey(key), matching: find.byType(RichText)),
+  );
+  final start = r.text.toPlainText().indexOf(label);
+  expect(start, greaterThanOrEqualTo(0));
+  final box = r
+      .getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: start + label.length),
+      )
+      .first
+      .toRect();
+  await t.tapAt(r.localToGlobal(box.center));
+  await t.pumpAndSettle();
+}
 
 Widget _app(Widget child, {EmailAuthAction? emailAuth}) {
   return ProviderScope(
@@ -210,6 +229,99 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(request?.email, 'new@blab.test');
+  });
+
+  testWidgets('unavailable signup preserves input and offers retry without login', (
+    t,
+  ) async {
+    String? openedLogin;
+    String? pending;
+    int attempts = 0;
+    await t.pumpWidget(
+      _app(
+        EmailAuthScreen(
+          mode: AuthMode.signUp,
+          onBack: () {},
+          onAuthenticated: () async {},
+          onPendingSignup: (email) async {
+            pending = email;
+          },
+          onForgotPassword: (_) {},
+          onExistingAccount: (email) {
+            openedLogin = email;
+          },
+        ),
+        emailAuth: (_) async {
+          if (++attempts == 1) throw StateError('unavailable');
+          throw SignupCodeRequired();
+        },
+      ),
+    );
+    final fields = find.byType(TextField);
+    await t.enterText(fields.first, 'signup@example.test');
+    await t.enterText(fields.last, 'password123');
+    await t.tap(find.text('Create account'));
+    await t.pumpAndSettle();
+    expect(pending, isNull);
+    expect(
+      find
+          .textContaining('We couldn’t complete signup.', findRichText: true)
+          .first,
+      findsOneWidget,
+    );
+    expect(
+      t.widget<TextField>(fields.first).controller!.text,
+      'signup@example.test',
+    );
+    expect(t.widget<TextField>(fields.last).controller!.text, 'password123');
+    expect(find.byType(PasswordGuidance), findsNothing);
+    expect(find.textContaining('Log in', findRichText: true), findsNothing);
+    expect(openedLogin, isNull);
+    await t.enterText(fields.first, 'corrected@example.test');
+    await t.tap(find.text('Create account'));
+    await t.pumpAndSettle();
+    expect(pending, 'corrected@example.test');
+    expect(attempts, 2);
+  });
+
+  testWidgets('duplicate signup offers one matching-color login link', (
+    t,
+  ) async {
+    String? other;
+    await t.pumpWidget(
+      _app(
+        EmailAuthScreen(
+          mode: AuthMode.signUp,
+          onBack: () {},
+          onAuthenticated: () async {},
+          onForgotPassword: (_) {},
+          onExistingAccount: (email) {
+            other = email;
+          },
+        ),
+        emailAuth: (_) async {
+          throw const AuthException(
+            'Already registered',
+            code: 'user_already_exists',
+          );
+        },
+      ),
+    );
+    await t.enterText(find.byType(TextField).first, 'existing@example.test');
+    await t.enterText(find.byType(TextField).last, 'password123');
+    await t.tap(find.text('Create account'));
+    await t.pumpAndSettle();
+    expect(find.byType(PasswordGuidance), findsNothing);
+    final span =
+        t.widget<Text>(find.byKey(const Key('existing-message'))).textSpan!
+            as TextSpan;
+    final link = span.children!.whereType<TextSpan>().singleWhere(
+      (s) => s.recognizer != null,
+    );
+    expect(link.style!.decorationColor, link.style!.color);
+    expect(link.style!.decoration, TextDecoration.underline);
+    await tapInline(t, const Key('existing-message'), 'Log in');
+    expect(other, 'existing@example.test');
   });
 
   testWidgets('login asks password managers for an existing password', (

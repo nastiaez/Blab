@@ -3503,6 +3503,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not now'**
   String get notNow;
+
+  /// No description provided for @signupUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn’t complete signup. Please try again in a moment.'**
+  String get signupUnavailable;
 }
 
 class _AppLocalizationsDelegate

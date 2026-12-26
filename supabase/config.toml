@@ -464,3 +464,7 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/deliver-translation-reports/deno.json"
 entrypoint = "./functions/deliver-translation-reports/index.ts"
+
+[functions.signup-submit]
+enabled = true
+verify_jwt = false

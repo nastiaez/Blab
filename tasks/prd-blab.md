@@ -78,7 +78,7 @@ This document captures the full scope as prototyped across 4 phone flows.
 - [ ] Email signup asks for email and password only; name is confirmed after account creation
 - [ ] Email login asks for email and password and exposes Forgot password
 - [ ] Email, password, strength, existing-account, incorrect-credential, loading, offline, and retry states remain inline and retain recoverable input
-- [ ] Email signup does not require email confirmation
+- [ ] BLA-153 (27649): a confirmed email stays on the form with the approved existing-account message and login link; new and unfinished signups continue to email-code verification. When signup cannot finish, retain both fields, show the recoverable inline message, and leave login and resubmission available. No provider disclosure or changes to phone verification.
 - [ ] Every success routes through the central resolver, never directly to Chats
 
 ---

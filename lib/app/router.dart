@@ -878,6 +878,25 @@ Future<void> _acknowledgeIntroAndResolve(
   if (context.mounted) context.go('/bootstrap');
 }
 
+Future<void> _continueWithGoogle(BuildContext context, WidgetRef ref) async {
+  await ref.read(socialAuthActionProvider)('google');
+  final user = ref.read(supabaseAuthServiceProvider).currentUser;
+  await queueGuestInterfaceLanguageSync(
+    isNewAccount:
+        user != null &&
+        isNewAuthAccount(
+          createdAt: user.createdAt,
+          lastSignInAt: user.lastSignInAt,
+        ),
+    userId: user?.id,
+  );
+  await _bindGuestLanguageChoices(user);
+  ref.invalidate(languageDraftProvider);
+  if (context.mounted) {
+    await _acknowledgeIntroAndResolve(context, ref);
+  }
+}
+
 Widget _authMethodRoute({
   required BuildContext context,
   required AuthMode mode,
@@ -892,24 +911,7 @@ Widget _authMethodRoute({
           '/onboarding/understood-language',
           extra: 'onboarding-back',
         ),
-        onGoogle: () async {
-          await ref.read(socialAuthActionProvider)('google');
-          final user = ref.read(supabaseAuthServiceProvider).currentUser;
-          await queueGuestInterfaceLanguageSync(
-            isNewAccount:
-                user != null &&
-                isNewAuthAccount(
-                  createdAt: user.createdAt,
-                  lastSignInAt: user.lastSignInAt,
-                ),
-            userId: user?.id,
-          );
-          await _bindGuestLanguageChoices(user);
-          ref.invalidate(languageDraftProvider);
-          if (context.mounted) {
-            await _acknowledgeIntroAndResolve(context, ref);
-          }
-        },
+        onGoogle: () => _continueWithGoogle(context, ref),
         onApple: () async {
           await ref.read(socialAuthActionProvider)('apple');
           final user = ref.read(supabaseAuthServiceProvider).currentUser;
@@ -1009,26 +1011,30 @@ Widget _emailAuthRoute({
   required GoRouterState state,
   required AuthMode mode,
 }) {
-  return EmailAuthScreen(
-    mode: mode,
-    initialEmail: state.uri.queryParameters['email'],
-    onBack: () =>
-        context.go(mode == AuthMode.signUp ? '/auth/signup' : '/auth/login'),
-    onPendingSignup: mode != AuthMode.signUp
-        ? null
-        : (email) async {
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setString(_pendingSignupKey, email);
-            if (context.mounted) context.go('/auth/verify-email', extra: email);
-          },
-    onAuthenticated: () => _finishEmailAuth(context, mode),
-    onForgotPassword: (email) => context.push(
-      Uri(
-        path: '/auth/forgot',
-        queryParameters: {if (email.isNotEmpty) 'email': email},
-      ).toString(),
+  return Consumer(
+    builder: (context, ref, _) => EmailAuthScreen(
+      mode: mode,
+      initialEmail: state.uri.queryParameters['email'],
+      onBack: () =>
+          context.go(mode == AuthMode.signUp ? '/auth/signup' : '/auth/login'),
+      onPendingSignup: mode != AuthMode.signUp
+          ? null
+          : (email) async {
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setString(_pendingSignupKey, email);
+              if (context.mounted) {
+                context.go('/auth/verify-email', extra: email);
+              }
+            },
+      onAuthenticated: () => _finishEmailAuth(context, mode),
+      onForgotPassword: (email) => context.push(
+        Uri(
+          path: '/auth/forgot',
+          queryParameters: {if (email.isNotEmpty) 'email': email},
+        ).toString(),
+      ),
+      onExistingAccount: (_) => context.go('/auth/login'),
     ),
-    onExistingAccount: (_) => context.go('/auth/login'),
   );
 }
 

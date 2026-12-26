@@ -1956,4 +1956,8 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get notNow => 'Не зараз';
+
+  @override
+  String get signupUnavailable =>
+      'Не вдалося завершити реєстрацію. Спробуйте ще раз за мить.';
 }

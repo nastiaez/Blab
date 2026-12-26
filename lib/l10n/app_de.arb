@@ -683,5 +683,6 @@
   "practiceAiDetailsChoiceTitle": "Deine Entscheidung",
   "practiceAiDetailsChoiceBody": "Du kannst im normalen Modus ohne diese Erlaubnis weiterchatten. Deaktiviere sie jederzeit unter Einstellungen → Datenschutz.",
   "practiceAiConsentLoadError": "Deine KI-Einstellung konnte nicht geladen werden.",
-  "notNow": "Nicht jetzt"
+  "notNow": "Nicht jetzt",
+  "signupUnavailable": "Die Registrierung konnte nicht abgeschlossen werden. Bitte versuche es gleich noch einmal."
 }
