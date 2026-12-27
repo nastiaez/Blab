@@ -287,58 +287,59 @@ void main() {
     expect(request?.email, 'new@blab.test');
   });
 
-  testWidgets('unavailable signup preserves input and offers retry without login', (
-    t,
-  ) async {
-    String? openedLogin;
-    String? pending;
-    int attempts = 0;
-    await t.pumpWidget(
-      _app(
-        EmailAuthScreen(
-          mode: AuthMode.signUp,
-          onBack: () {},
-          onAuthenticated: () async {},
-          onPendingSignup: (email) async {
-            pending = email;
-          },
-          onForgotPassword: (_) {},
-          onExistingAccount: (email) {
-            openedLogin = email;
+  testWidgets(
+    'unavailable signup preserves input and offers retry without login',
+    (t) async {
+      String? openedLogin;
+      String? pending;
+      int attempts = 0;
+      await t.pumpWidget(
+        _app(
+          EmailAuthScreen(
+            mode: AuthMode.signUp,
+            onBack: () {},
+            onAuthenticated: () async {},
+            onPendingSignup: (email) async {
+              pending = email;
+            },
+            onForgotPassword: (_) {},
+            onExistingAccount: (email) {
+              openedLogin = email;
+            },
+          ),
+          emailAuth: (_) async {
+            if (++attempts == 1) throw StateError('unavailable');
+            throw SignupCodeRequired();
           },
         ),
-        emailAuth: (_) async {
-          if (++attempts == 1) throw StateError('unavailable');
-          throw SignupCodeRequired();
-        },
-      ),
-    );
-    final fields = find.byType(TextField);
-    await t.enterText(fields.first, 'signup@example.test');
-    await t.enterText(fields.last, 'password123');
-    await t.tap(find.text('Create account'));
-    await t.pumpAndSettle();
-    expect(pending, isNull);
-    expect(
-      find
-          .textContaining('We couldn’t complete signup.', findRichText: true)
-          .first,
-      findsOneWidget,
-    );
-    expect(
-      t.widget<TextField>(fields.first).controller!.text,
-      'signup@example.test',
-    );
-    expect(t.widget<TextField>(fields.last).controller!.text, 'password123');
-    expect(find.byType(PasswordGuidance), findsNothing);
-    expect(find.textContaining('Log in', findRichText: true), findsNothing);
-    expect(openedLogin, isNull);
-    await t.enterText(fields.first, 'corrected@example.test');
-    await t.tap(find.text('Create account'));
-    await t.pumpAndSettle();
-    expect(pending, 'corrected@example.test');
-    expect(attempts, 2);
-  });
+      );
+      final fields = find.byType(TextField);
+      await t.enterText(fields.first, 'signup@example.test');
+      await t.enterText(fields.last, 'password123');
+      await t.tap(find.text('Create account'));
+      await t.pumpAndSettle();
+      expect(pending, isNull);
+      expect(
+        find
+            .textContaining('We couldn’t complete signup.', findRichText: true)
+            .first,
+        findsOneWidget,
+      );
+      expect(
+        t.widget<TextField>(fields.first).controller!.text,
+        'signup@example.test',
+      );
+      expect(t.widget<TextField>(fields.last).controller!.text, 'password123');
+      expect(find.byType(PasswordGuidance), findsNothing);
+      expect(find.textContaining('Log in', findRichText: true), findsNothing);
+      expect(openedLogin, isNull);
+      await t.enterText(fields.first, 'corrected@example.test');
+      await t.tap(find.text('Create account'));
+      await t.pumpAndSettle();
+      expect(pending, 'corrected@example.test');
+      expect(attempts, 2);
+    },
+  );
 
   testWidgets('duplicate signup offers one matching-color login link', (
     t,
