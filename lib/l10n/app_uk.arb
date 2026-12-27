@@ -155,6 +155,7 @@
   "deleteForever": "Видалити назавжди",
   "deleteAccountConfirmationTitle": "Видалити обліковий запис назавжди?",
   "deleteAccountConfirmationBody": "Цю дію неможливо скасувати.",
+  "enterPassword": "Введи свій пароль",
   "enterPasswordToConfirm": "Введи пароль для підтвердження",
   "emailDoesNotMatch": "Це не збігається з твоєю поштою",
   "couldNotDeleteAccount": "Не вдалося видалити обліковий запис. Спробуй ще раз.",

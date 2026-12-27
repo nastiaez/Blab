@@ -28,7 +28,7 @@ Future<void> tapInline(WidgetTester t, Key key, String label) async {
   await t.pumpAndSettle();
 }
 
-Widget _app(Widget child, {EmailAuthAction? emailAuth}) {
+Widget _app(Widget child, {EmailAuthAction? emailAuth, Locale? locale}) {
   return ProviderScope(
     overrides: [
       if (emailAuth != null)
@@ -36,6 +36,7 @@ Widget _app(Widget child, {EmailAuthAction? emailAuth}) {
     ],
     child: MaterialApp(
       theme: blabTheme,
+      locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: child,
@@ -44,6 +45,61 @@ Widget _app(Widget child, {EmailAuthAction? emailAuth}) {
 }
 
 void main() {
+  for (final entry in const {
+    'en': 'Enter your password',
+    'de': 'Gib dein Passwort ein',
+    'es': 'Introduce tu contraseña',
+    'uk': 'Введи свій пароль',
+  }.entries) {
+    for (final mode in [AuthMode.signUp, AuthMode.logIn]) {
+      testWidgets('empty password: ${entry.key} ${mode.name}', (t) async {
+        final locale = Locale(entry.key);
+        final l = await AppLocalizations.delegate.load(locale);
+        var calls = 0;
+        await t.pumpWidget(
+          _app(
+            EmailAuthScreen(
+              mode: mode,
+              initialEmail: 'alex@example.com',
+              onBack: () {},
+              onAuthenticated: () async {},
+              onForgotPassword: (_) {},
+              onExistingAccount: (_) {},
+            ),
+            locale: locale,
+            emailAuth: (_) async {
+              calls++;
+            },
+          ),
+        );
+        final password = find.byType(TextField).last;
+        final submit = find
+            .text(mode == AuthMode.signUp ? l.createAccount : l.logIn)
+            .last;
+        await t.enterText(password, 'example');
+        await t.enterText(password, '');
+        await t.pumpAndSettle();
+        expect(find.text(entry.value), findsOneWidget);
+        await t.enterText(find.byType(TextField).first, 'invalid');
+        await t.tap(submit);
+        await t.pumpAndSettle();
+        expect(find.text(entry.value), findsOneWidget);
+        expect(find.text(l.enterValidEmail), findsOneWidget);
+        await t.enterText(password, 'abc');
+        await t.pumpAndSettle();
+        if (mode == AuthMode.signUp) {
+          expect(find.text(l.passwordMinLength), findsOneWidget);
+        }
+        await t.enterText(password, 'long-enough');
+        await t.pumpAndSettle();
+        expect(find.text(entry.value), findsNothing);
+        await t.enterText(password, '');
+        await t.pumpAndSettle();
+        expect(find.text(entry.value), findsOneWidget);
+        expect(calls, 0);
+      });
+    }
+  }
   testWidgets('signup method matches the approved choice hierarchy', (
     tester,
   ) async {

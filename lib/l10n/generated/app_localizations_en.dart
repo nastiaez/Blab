@@ -501,6 +501,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteAccountConfirmationBody => 'This can\'t be undone.';
 
   @override
+  String get enterPassword => 'Enter your password';
+
+  @override
   String get enterPasswordToConfirm => 'Enter your password to confirm';
 
   @override

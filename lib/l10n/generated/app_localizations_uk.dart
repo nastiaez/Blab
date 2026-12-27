@@ -501,6 +501,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get deleteAccountConfirmationBody => 'Цю дію неможливо скасувати.';
 
   @override
+  String get enterPassword => 'Введи свій пароль';
+
+  @override
   String get enterPasswordToConfirm => 'Введи пароль для підтвердження';
 
   @override

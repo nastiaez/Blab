@@ -207,7 +207,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           ? context.l10n.enterEmail
           : (_isValidEmail(_email.text) ? null : context.l10n.enterValidEmail);
       _pwErr = _password.text.isEmpty
-          ? context.l10n.enterPasswordToConfirm
+          ? context.l10n.enterPassword
           : (_mode == AuthMode.signUp &&
                 !meetsPasswordRequirement(_password.text))
           ? context.l10n.passwordMinLength

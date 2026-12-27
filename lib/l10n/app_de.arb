@@ -155,6 +155,7 @@
   "deleteForever": "Endgültig löschen",
   "deleteAccountConfirmationTitle": "Konto endgültig löschen?",
   "deleteAccountConfirmationBody": "Das kann nicht rückgängig gemacht werden.",
+  "enterPassword": "Gib dein Passwort ein",
   "enterPasswordToConfirm": "Gib zur Bestätigung dein Passwort ein",
   "emailDoesNotMatch": "Das stimmt nicht mit deiner E-Mail überein",
   "couldNotDeleteAccount": "Dein Konto konnte nicht gelöscht werden. Versuche es erneut.",

@@ -155,6 +155,7 @@
   "deleteForever": "Eliminar para siempre",
   "deleteAccountConfirmationTitle": "¿Eliminar tu cuenta para siempre?",
   "deleteAccountConfirmationBody": "Esta acción no se puede deshacer.",
+  "enterPassword": "Introduce tu contraseña",
   "enterPasswordToConfirm": "Introduce tu contraseña para confirmar",
   "emailDoesNotMatch": "No coincide con tu correo",
   "couldNotDeleteAccount": "No se pudo eliminar tu cuenta. Inténtalo de nuevo.",

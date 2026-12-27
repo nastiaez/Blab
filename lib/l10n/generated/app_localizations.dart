@@ -1026,6 +1026,12 @@ abstract class AppLocalizations {
   /// **'This can\'t be undone.'**
   String get deleteAccountConfirmationBody;
 
+  /// No description provided for @enterPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password'**
+  String get enterPassword;
+
   /// No description provided for @enterPasswordToConfirm.
   ///
   /// In en, this message translates to:

@@ -76,7 +76,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
           ? context.l10n.enterEmail
           : (_validEmail(_email.text) ? null : context.l10n.enterValidEmail);
       _passwordError = _password.text.isEmpty
-          ? context.l10n.enterPasswordToConfirm
+          ? context.l10n.enterPassword
           : (_isSignUp && !meetsPasswordRequirement(_password.text))
           ? context.l10n.passwordMinLength
           : null;
@@ -196,10 +196,10 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                       onSubmitted: (_) => _submit(),
                       onChanged: (value) {
                         _hideStrength = false;
-                        if (_submittedOnce && _passwordError != null) {
+                        if (_submittedOnce || _passwordError != null || value.isEmpty) {
                           setState(() {
                             _passwordError = value.isEmpty
-                                ? context.l10n.enterPasswordToConfirm
+                                ? context.l10n.enterPassword
                                 : (_isSignUp &&
                                       !meetsPasswordRequirement(value))
                                 ? context.l10n.passwordMinLength

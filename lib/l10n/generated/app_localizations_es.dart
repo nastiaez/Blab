@@ -504,6 +504,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esta acción no se puede deshacer.';
 
   @override
+  String get enterPassword => 'Introduce tu contraseña';
+
+  @override
   String get enterPasswordToConfirm => 'Introduce tu contraseña para confirmar';
 
   @override

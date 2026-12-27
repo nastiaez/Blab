@@ -507,6 +507,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das kann nicht rückgängig gemacht werden.';
 
   @override
+  String get enterPassword => 'Gib dein Passwort ein';
+
+  @override
   String get enterPasswordToConfirm => 'Gib zur Bestätigung dein Passwort ein';
 
   @override
