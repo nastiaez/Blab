@@ -3515,6 +3515,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We couldn’t complete signup. Please try again in a moment.'**
   String get signupUnavailable;
+
+  /// No description provided for @onboardingAiConsentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Blab to share your messages with OpenAI for translation or correction.'**
+  String get onboardingAiConsentLabel;
+
+  /// No description provided for @onboardingAiConsentLearnMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Learn more about'**
+  String get onboardingAiConsentLearnMore;
+
+  /// No description provided for @onboardingAiConsentDataLink.
+  ///
+  /// In en, this message translates to:
+  /// **'how Blab handles your data'**
+  String get onboardingAiConsentDataLink;
+
+  /// No description provided for @onboardingAiConsentRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please agree to AI translation and corrections to continue.'**
+  String get onboardingAiConsentRequired;
 }
 
 class _AppLocalizationsDelegate

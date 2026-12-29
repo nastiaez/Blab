@@ -685,5 +685,9 @@
   "practiceAiDetailsChoiceBody": "Du kannst im normalen Modus ohne diese Erlaubnis weiterchatten. Deaktiviere sie jederzeit unter Einstellungen → Datenschutz.",
   "practiceAiConsentLoadError": "Deine KI-Einstellung konnte nicht geladen werden.",
   "notNow": "Nicht jetzt",
-  "signupUnavailable": "Die Registrierung konnte nicht abgeschlossen werden. Bitte versuche es gleich noch einmal."
+  "signupUnavailable": "Die Registrierung konnte nicht abgeschlossen werden. Bitte versuche es gleich noch einmal.",
+  "onboardingAiConsentLabel": "Erlaube Blab, deine Nachrichten zur Übersetzung oder Korrektur an OpenAI zu senden.",
+  "onboardingAiConsentLearnMore": "Erfahre mehr darüber,",
+  "onboardingAiConsentDataLink": "wie Blab deine Daten verarbeitet",
+  "onboardingAiConsentRequired": "Bitte stimme KI-Übersetzungen und -Korrekturen zu, um fortzufahren."
 }

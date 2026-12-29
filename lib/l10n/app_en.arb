@@ -827,5 +827,9 @@
   "practiceAiDetailsChoiceBody": "You can keep chatting in Normal without granting this permission. Turn it off anytime in Settings → Privacy.",
   "practiceAiConsentLoadError": "Couldn’t load your AI preference.",
   "notNow": "Not now",
-  "signupUnavailable": "We couldn’t complete signup. Please try again in a moment."
+  "signupUnavailable": "We couldn’t complete signup. Please try again in a moment.",
+  "onboardingAiConsentLabel": "Allow Blab to share your messages with OpenAI for translation or correction.",
+  "onboardingAiConsentLearnMore": "Learn more about",
+  "onboardingAiConsentDataLink": "how Blab handles your data",
+  "onboardingAiConsentRequired": "Please agree to AI translation and corrections to continue."
 }
