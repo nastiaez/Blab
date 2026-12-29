@@ -2163,7 +2163,7 @@ void main() {
     final container = _containerForHeader(
       _PrimaryKnownLanguageChatService(partnerName: partnerName),
     );
-    await tester.pumpWidget(_host(container));
+    await tester.pumpWidget(_host(container, textScale: 2));
     await _settle(tester);
 
     final back = find.byWidgetPredicate(
@@ -2188,6 +2188,49 @@ void main() {
     expect(avatarRect.left - backRect.right, 12);
     expect(nameRect.left - avatarRect.right, 10);
     expect(switchRect.top, greaterThan(nameRect.bottom));
+  });
+
+  testWidgets('standard chat header keeps the switch before the menu', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final container = _containerForHeader(
+      _PrimaryKnownLanguageChatService(
+        partnerName: 'Bob Local',
+        chatMode: 'practice',
+      ),
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      _host(
+        container,
+        theme: blabTheme.copyWith(
+          textTheme: blabTheme.textTheme.apply(fontFamily: 'Roboto'),
+        ),
+      ),
+    );
+    await _settle(tester);
+
+    final overflow = find.byWidgetPredicate(
+      (widget) => widget is BlabIcon && widget.name == 'more-vert - 20',
+    );
+    final mode = find.byKey(const ValueKey('mode-toggle'));
+    final before = tester.getRect(mode);
+    final menu = tester.getRect(overflow);
+    expect(before.right, lessThan(menu.left));
+    expect(before.center.dy, closeTo(menu.center.dy, 1));
+    await tester.tap(overflow);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(mode), before);
+    expect(
+      tester.getTopLeft(find.byType(MenuItemButton).first).dy,
+      greaterThanOrEqualTo(before.bottom),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 9));
   });
 
   testWidgets('chat header avatar and name use the approved treatment', (
@@ -2307,11 +2350,163 @@ void main() {
     final arrowFinder = find.byWidgetPredicate(
       (widget) => widget is BlabIcon && widget.name == 'nav-arrow-right - 20',
     );
-    expect(
-      tester.getRect(arrowFinder.at(0)).right,
-      tester.getRect(arrowFinder.at(1)).right,
+    final firstArrow = tester.getRect(arrowFinder.at(0));
+    final secondArrow = tester.getRect(arrowFinder.at(1));
+    final language = tester.getRect(find.text('Ukrainian'));
+    final row = tester.getRect(menuRows.first);
+    expect(firstArrow.right, secondArrow.right);
+    expect(firstArrow.left - language.right, closeTo(4, 0.01));
+    expect(row.right - firstArrow.right, closeTo(16, 0.01));
+    expect(row.width, lessThan(300));
+    expect(row.left, greaterThanOrEqualTo(8));
+    expect(row.right, lessThanOrEqualTo(382));
+    final overflow = find.byWidgetPredicate(
+      (widget) => widget is BlabIcon && widget.name == 'more-vert - 20',
     );
+    expect(row.top, greaterThan(tester.getRect(overflow).bottom));
   });
+
+  const chatMenuCopy = {
+    'en': ('Learning language', 'Portuguese', 'Translation preferences'),
+    'de': ('Lernsprache', 'Portugiesisch', 'Übersetzungs\u00ADeinstellungen'),
+    'es': ('Idioma de aprendizaje', 'Portugués', 'Preferencias de traducción'),
+    'uk': ('Мова вивчення', 'Португальська', 'Налаштування перекладу'),
+  };
+  for (final entry in chatMenuCopy.entries) {
+    for (final group in [false, true]) {
+      for (final mode in ['normal', 'practice']) {
+        for (final largeText in [false, true]) {
+          testWidgets(
+            'chat menu layout: ${entry.key} group=$group mode=$mode large=$largeText',
+            (tester) async {
+              final screenWidth = largeText ? 320.0 : 390.0;
+              tester.view.physicalSize = Size(screenWidth, 800);
+              tester.view.devicePixelRatio = 1;
+              addTearDown(tester.view.resetPhysicalSize);
+              addTearDown(tester.view.resetDevicePixelRatio);
+              final container = _containerForHeader(
+                _PrimaryKnownLanguageChatService(
+                  partnerName: group ? 'Local chat group' : 'Bob Local',
+                  learningLanguageCode: 'pt',
+                  chatMode: mode,
+                  groupAiStartedAt: group ? DateTime.utc(2026, 8, 2) : null,
+                ),
+              );
+              addTearDown(container.dispose);
+              await tester.pumpWidget(
+                _host(
+                  container,
+                  locale: Locale(entry.key),
+                  theme: blabTheme.copyWith(
+                    textTheme: blabTheme.textTheme.apply(fontFamily: 'Roboto'),
+                  ),
+                  textScale: largeText ? 2 : 1,
+                ),
+              );
+              await _settle(tester);
+              final overflow = find.byWidgetPredicate(
+                (widget) =>
+                    widget is BlabIcon && widget.name == 'more-vert - 20',
+              );
+              final toggle = find.byKey(const ValueKey('mode-toggle'));
+              final switchBounds = tester.getRect(toggle);
+              final dot = tester.getRect(overflow);
+              final l10n = tester.element(toggle).l10n;
+              expect(
+                find.descendant(
+                  of: toggle,
+                  matching: find.text(
+                    mode == 'practice' ? l10n.practiceMode : l10n.normalMode,
+                  ),
+                ),
+                findsOneWidget,
+              );
+              if (!largeText && !group) {
+                expect(switchBounds.right, lessThan(dot.left));
+                expect(switchBounds.center.dy, closeTo(dot.center.dy, 1));
+              }
+              await tester.tap(overflow);
+              await tester.pumpAndSettle();
+              expect(tester.getRect(toggle), switchBounds);
+              final rows = find.byType(MenuItemButton);
+              expect(rows, findsNWidgets(2));
+              final first = tester.getRect(rows.first);
+              final second = tester.getRect(rows.last);
+              expect(first.top, greaterThanOrEqualTo(switchBounds.bottom));
+              expect(first.left, greaterThanOrEqualTo(8));
+              expect(first.right, lessThanOrEqualTo(screenWidth - 8));
+              expect(
+                first.width,
+                lessThanOrEqualTo(screenWidth - (largeText ? 24 : 50)),
+              );
+              expect(first.left, closeTo(second.left, 0.01));
+              expect(first.right, closeTo(second.right, 0.01));
+              expect(first.height, greaterThanOrEqualTo(52));
+              expect(second.height, greaterThanOrEqualTo(52));
+              for (final (row, copy) in [
+                (rows.first, entry.value.$1),
+                (rows.first, entry.value.$2),
+                (rows.last, entry.value.$3),
+              ]) {
+                final text = find.descendant(
+                  of: row,
+                  matching: find.text(copy),
+                );
+                expect(
+                  text,
+                  findsOneWidget,
+                  reason: tester
+                      .widgetList<Text>(
+                        find.descendant(of: row, matching: find.byType(Text)),
+                      )
+                      .map((label) => label.data?.runes.toList())
+                      .toString(),
+                );
+                final richText = find.descendant(
+                  of: text,
+                  matching: find.byType(RichText),
+                );
+                final paragraph = tester.renderObject<RenderParagraph>(
+                  richText,
+                );
+                expect(paragraph.didExceedMaxLines, isFalse);
+                if (!largeText) {
+                  final boxes = paragraph.getBoxesForSelection(
+                    TextSelection(baseOffset: 0, extentOffset: copy.length),
+                  );
+                  expect(boxes.map((box) => box.top).toSet(), hasLength(1));
+                }
+              }
+              final chevrons = find.descendant(
+                of: rows,
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is BlabIcon &&
+                      widget.name == 'nav-arrow-right - 20',
+                ),
+              );
+              expect(chevrons, findsNWidgets(2));
+              expect(
+                tester.getRect(chevrons.first).right,
+                closeTo(tester.getRect(chevrons.last).right, 0.01),
+              );
+              expect(
+                tester.getRect(chevrons.first).left -
+                    tester.getRect(find.text(entry.value.$2)).right,
+                closeTo(4, 0.01),
+              );
+              await tester.tapAt(const Offset(10, 760));
+              await tester.pumpAndSettle();
+              expect(rows, findsNothing);
+              expect(tester.takeException(), isNull);
+              await tester.pumpWidget(const SizedBox.shrink());
+              await tester.pump(const Duration(seconds: 9));
+            },
+          );
+        }
+      }
+    }
+  }
 
   testWidgets('date divider precedes and introduces a learning-language era', (
     tester,

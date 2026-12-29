@@ -8,19 +8,26 @@ import '../../../shared/widgets/blab_icon.dart';
 double chatModeControlHeight(BuildContext context) =>
     math.max(48, MediaQuery.textScalerOf(context).scale(14) + 28);
 
-double chatModeControlWidth(BuildContext context) {
+const _modeLabelStyle = TextStyle(
+  fontSize: 14,
+  height: 1,
+  fontWeight: FontWeight.w600,
+  color: BlabColors.bubbleInk,
+);
+
+double chatModeControlWidth(BuildContext context, {bool group = false}) {
+  // Retain the approved group toolbar's existing breakpoint.
+  final style = group
+      ? _modeLabelStyle
+      : _modeLabelStyle.copyWith(
+          fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+        );
   double measure(String label) {
     final painter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: const TextStyle(
-          fontSize: 14,
-          height: 1,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+      text: TextSpan(text: label, style: style),
       textScaler: MediaQuery.textScalerOf(context),
       textDirection: Directionality.of(context),
+      locale: group ? null : Localizations.localeOf(context),
     )..layout();
     final width = painter.width;
     painter.dispose();
@@ -134,12 +141,7 @@ class BlabChatModeToggle extends StatelessWidget {
                                       : context.l10n.normalMode,
                                   maxLines: 1,
                                   softWrap: false,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    height: 1,
-                                    fontWeight: FontWeight.w600,
-                                    color: BlabColors.bubbleInk,
-                                  ),
+                                  style: _modeLabelStyle,
                                 ),
                               ],
                             ],

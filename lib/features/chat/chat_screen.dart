@@ -2515,9 +2515,11 @@ const double kChatHeaderTopRowHeight = 56;
 const double kChatHeaderHeight = 56;
 
 /// Let large translated mode labels reflow without clipping the native toolbar.
-bool chatHeaderIsStacked(BuildContext context) =>
+bool chatHeaderIsStacked(BuildContext context, {bool group = false}) =>
     MediaQuery.textScalerOf(context).scale(1) > 1.5 ||
-    MediaQuery.sizeOf(context).width - chatModeControlWidth(context) < 210;
+    MediaQuery.sizeOf(context).width -
+            chatModeControlWidth(context, group: group) <
+        210;
 
 double chatHeaderIdentityHeightFor(BuildContext context) {
   final scale = MediaQuery.textScalerOf(context);
@@ -2540,6 +2542,6 @@ double chatHeaderHeightFor(
   final identityHeight = group
       ? groupChatIdentityHeightFor(context, name: name)
       : chatHeaderIdentityHeightFor(context);
-  if (!chatHeaderIsStacked(context)) return identityHeight;
+  if (!chatHeaderIsStacked(context, group: group)) return identityHeight;
   return identityHeight + chatModeControlHeight(context);
 }

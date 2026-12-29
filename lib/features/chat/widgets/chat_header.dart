@@ -89,6 +89,12 @@ class ChatHeader extends ConsumerWidget {
         !chat.isLeft &&
         !chat.partnerAccountDeleted &&
         (ref.watch(partnerTypingProvider(chat.id)).value ?? false);
+    final menu = _buildChatMenu(
+      context,
+      learningLanguage: ref.watch(learningLanguageProvider(chat.id)),
+      onLearningLanguageTap: onLearningLanguageTap,
+      onTranslationPreferencesTap: onTranslationPreferencesTap,
+    );
     return ChatHeaderFrame(
       group: chat.isGroup,
       onBack: onBack,
@@ -127,8 +133,21 @@ class ChatHeader extends ConsumerWidget {
         controller: menuController,
         onOpen: onMenuStateChanged,
         onClose: onMenuStateChanged,
-        alignmentOffset: const Offset(-8, 0),
+        // On a reflowed header the menu must clear the second-row switch.
+        alignmentOffset: Offset(
+          -menu.width - 12,
+          chatHeaderIsStacked(context, group: chat.isGroup)
+              ? chatModeControlHeight(context) +
+                    ((chat.isGroup
+                                ? groupChatIdentityHeightFor(context)
+                                : chatHeaderIdentityHeightFor(context)) -
+                            48) /
+                        2 +
+                    2
+              : 0,
+        ),
         style: MenuStyle(
+          alignment: AlignmentDirectional.bottomEnd,
           backgroundColor: const WidgetStatePropertyAll(BlabColors.chatSurface),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           shape: WidgetStatePropertyAll(
@@ -139,12 +158,7 @@ class ChatHeader extends ConsumerWidget {
           ),
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
         ),
-        menuChildren: buildChatMenuEntries(
-          context,
-          learningLanguage: ref.watch(learningLanguageProvider(chat.id)),
-          onLearningLanguageTap: onLearningLanguageTap,
-          onTranslationPreferencesTap: onTranslationPreferencesTap,
-        ),
+        menuChildren: menu.entries,
         builder: (context, controller, child) => BlabIconButton(
           tooltip: context.l10n.chatMenu,
           icon: const BlabIcon(
@@ -175,7 +189,7 @@ class ChatHeaderFrame extends StatelessWidget {
   final VoidCallback onBack;
   @override
   Widget build(BuildContext context) {
-    final stacked = chatHeaderIsStacked(context);
+    final stacked = chatHeaderIsStacked(context, group: group);
     final back = SizedBox(
       width: 48,
       height: 56,
