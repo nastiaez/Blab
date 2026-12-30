@@ -11,6 +11,7 @@ import '../../shared/widgets/settings/blab_setting_switch_row.dart';
 import '../../shared/widgets/surfaces/blab_section_card.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/data/legal_links.dart';
+import '../../shared/data/signup_ai_consent.dart';
 import '../../shared/state/privacy_settings.dart';
 import '../../shared/state/auth_state.dart';
 import '../../shared/state/chat_ai_consent.dart';
@@ -145,7 +146,9 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                 onRetry: _saving.isEmpty ? _retryFailedSetting : null,
               ),
             ],
-            if (signedIn) ...[
+            // AI becomes required for every account once the sign-up switch is
+            // on, so there is nothing left to turn off here.
+            if (signedIn && !kRequireSignupAiConsent) ...[
               const SizedBox(height: 18),
               BlabSectionCard(
                 key: const Key('practice-ai-privacy-settings-card'),

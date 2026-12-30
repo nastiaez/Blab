@@ -1980,4 +1980,18 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get signupUnavailable =>
       'Die Registrierung konnte nicht abgeschlossen werden. Bitte versuche es gleich noch einmal.';
+
+  @override
+  String get onboardingAiConsentLabel =>
+      'Erlaube Blab, deine Nachrichten zur Übersetzung oder Korrektur an OpenAI zu senden.';
+
+  @override
+  String get onboardingAiConsentLearnMore => 'Erfahre mehr darüber,';
+
+  @override
+  String get onboardingAiConsentDataLink => 'wie Blab deine Daten verarbeitet';
+
+  @override
+  String get onboardingAiConsentRequired =>
+      'Bitte stimme KI-Übersetzungen und -Korrekturen zu, um fortzufahren.';
 }

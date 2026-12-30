@@ -1,3 +1,9 @@
+## Required AI checkbox cutover · 28501 · [ ] ← in progress
+- The cutover hides the Settings switch and retires the legacy Practice consent bottom sheet; without the cutover the existing consent path remains available. Focused consent tests and chat analysis pass. No rollout.
+- 28539: Local tester re-entry candidate reuses Log in only for the server-marked tester cohort when required AI and the temporary tester rollout are both enabled. An approved tester or ordinary login is unchanged. Consent is bound to the exact returning account, not a different selected identity. Public deletion stays accessible without the checkbox. No tester account flags or sessions changed.
+- 28572 / 28574: Use the supplied outlined checked-box artwork for the shared sign-up/tester login checkbox; remove the Delete account button from the login screen only. The standalone public deletion page and in-app account controls are unchanged.
+- Automated verification: 29 focused checks and scoped analysis pass. Native login/re-login screenshots and a reviewed privacy basis/withdrawal path still required before activation. Configure only the approved cohort and retire the temporary login rollout after migration; do not broaden it to ordinary login.
+
 ## Chats account-switch privacy 25017 · [ ] ← in progress
 - Defensive local candidate on pinned main d303002 (US-006 / US-031). Chats requires matching account ownership for cached/live rows and invitations; late work from a previous identity cannot republish the list. Same-account last-known data remains available through offline refresh. No layout, language preference, server, or release change.
 - Native synthetic verification outstanding: use a disposable loopback backend and isolated read-only Android AVD to verify sign-out, first Chats frame after switching, slow list/invitation responses, and offline same-account cache. Keep build 142 on hold; no acceptance implied.
