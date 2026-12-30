@@ -3,6 +3,7 @@ import 'package:blab/app/theme.dart';
 import 'package:blab/features/onboarding/state/language_draft.dart';
 import 'package:blab/features/onboarding/auth/auth_method_screen.dart';
 import 'package:blab/l10n/l10n.dart';
+import 'package:blab/shared/data/signup_ai_consent.dart';
 import 'package:blab/shared/state/auth_state.dart';
 import 'package:blab/shared/services/supabase_auth_service.dart';
 import 'package:blab/shared/widgets/actions/blab_button.dart';
@@ -119,6 +120,20 @@ void main() {
       for (final mode in ['signup', 'login']) {
         blabRouter.go('/auth/$mode');
         await settle(t);
+        final checkbox = find.byKey(const Key('onboarding-ai-consent'));
+        if (mode == 'signup' && kRequireSignupAiConsent) {
+          expect(t.widget<Checkbox>(checkbox).value, isFalse);
+          await t.tap(find.text('Continue with email'));
+          await settle(t);
+          expect(route, '/auth/signup');
+          await t.ensureVisible(checkbox);
+          await t.tap(checkbox);
+          await settle(t);
+          expect(t.widget<Checkbox>(checkbox).value, isTrue);
+        } else {
+          expect(checkbox, findsNothing);
+        }
+        await t.ensureVisible(find.text('Continue with email'));
         await t.tap(find.text('Continue with email'));
         await settle(t);
         expect(route, '/auth/$mode/email');

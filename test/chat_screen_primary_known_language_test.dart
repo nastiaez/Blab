@@ -9,6 +9,7 @@ import 'package:blab/features/auth/auth_screen.dart';
 import 'package:blab/features/onboarding/onboarding_bootstrap_screen.dart';
 import 'package:blab/features/invite/invite_continuation.dart';
 import 'package:blab/shared/data/app_channel.dart';
+import 'package:blab/shared/data/signup_ai_consent.dart';
 import 'package:blab/features/chat/state/message_reactions_state.dart';
 import 'package:blab/shared/models/message_reaction.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
@@ -680,6 +681,26 @@ Future<void> runPracticeAiConsentJourney(
   expect(requests, 0);
   await tester.tap(practice);
   await _settle(tester);
+  if (kRequireSignupAiConsent) {
+    expect(popup, findsNothing);
+    expect(provider.read(effectiveChatModeProvider('chat-1')), ChatMode.normal);
+    expect(api.writes, isEmpty);
+    expect(requests, 0);
+    final nav = Navigator.of(tester.element(find.byType(ChatScreen)));
+    unawaited(
+      nav.push<void>(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+    );
+    await _settle(tester);
+    expect(find.byType(PrivacyScreen), findsOneWidget);
+    expect(
+      find.byKey(const Key('practice-ai-privacy-settings-card')),
+      findsNothing,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    provider.dispose();
+    return;
+  }
   expect(popup, findsOneWidget);
   expect(find.text('Normal'), findsOneWidget);
   expect(find.text('Allow AI for Practice Mode?'), findsOneWidget);
