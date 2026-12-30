@@ -2,6 +2,7 @@ enum OnboardingDestination {
   bootstrap,
   retry,
   legacyAuth,
+  testerAiLogin,
   welcome,
   confirmName,
   language,

@@ -5,3 +5,4 @@ import 'invite_host.dart';
 /// Required by the Play Store listing + the in-app legal links. Step 3.5.
 const String kPrivacyPolicyUrl = 'https://$kInviteHost/privacy.html';
 const String kTermsUrl = 'https://$kInviteHost/terms.html';
+const String kDeleteAccountUrl = 'https://$kInviteHost/delete-account';

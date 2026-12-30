@@ -159,6 +159,15 @@ class SupabaseAuthService {
 
   Future<void> signOut() => AccountTransitionGate.run(_signOutUnlocked);
 
+  /// Don't revoke other devices or a different account that signed in while
+  /// the tester's permission was being checked.
+  Future<bool> signOutTesterSession(String expectedUserId) =>
+      AccountTransitionGate.run(() async {
+        if (_auth.currentUser?.id != expectedUserId) return false;
+        await _auth.signOut(scope: SignOutScope.local);
+        return _auth.currentUser == null;
+      });
+
   Future<void> _signOutUnlocked() async {
     await _auth.signOut();
     try {

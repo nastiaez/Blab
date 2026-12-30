@@ -37,6 +37,7 @@ import '../../shared/widgets/navigation/blab_app_bar.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/models/chat.dart';
 import '../../shared/data/languages.dart';
+import '../../shared/data/signup_ai_consent.dart';
 import '../../shared/models/message.dart';
 import '../../shared/models/message_reaction.dart';
 import '../../shared/models/reading_script.dart';
@@ -374,7 +375,8 @@ class _ChatScreenState extends ConsumerState<_ChatView> {
 
   Future<bool> _confirmPractice() async {
     if (ref.read(practiceAiAllowedProvider)) return true;
-    if (widget.userId == null) return false;
+    // Once onboarding owns consent, never offer the legacy notice in chat.
+    if (kRequireSignupAiConsent || widget.userId == null) return false;
     _inputFocus.unfocus();
     if (_emojiPanelOpen) setState(() => _emojiPanelOpen = false);
     final allowed = await showPracticeAiConsentSheet(

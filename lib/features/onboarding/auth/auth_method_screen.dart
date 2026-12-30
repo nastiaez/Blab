@@ -27,6 +27,8 @@ class AuthMethodScreen extends StatefulWidget {
     required this.onPrivacy,
     this.aiConsentRequired = kRequireSignupAiConsent,
     this.onAiConsentChanged,
+    this.testerReentry = false,
+    this.onTesterAiContinue,
     super.key,
   });
 
@@ -49,6 +51,8 @@ class AuthMethodScreen extends StatefulWidget {
   /// immediately precedes a sign-up action, so the caller can bind the
   /// permission to the account that is actually created.
   final ValueChanged<bool>? onAiConsentChanged;
+  final bool testerReentry;
+  final VoidCallback? onTesterAiContinue;
 
   @override
   State<AuthMethodScreen> createState() => _AuthMethodScreenState();
@@ -62,7 +66,8 @@ class _AuthMethodScreenState extends State<AuthMethodScreen> {
   final _aiDetails = TapGestureRecognizer();
 
   bool get _aiConsent =>
-      widget.mode == AuthMode.signUp && widget.aiConsentRequired;
+      (widget.mode == AuthMode.signUp && widget.aiConsentRequired) ||
+      widget.testerReentry;
 
   void _setAiAccepted(bool value) {
     setState(() {
@@ -77,7 +82,11 @@ class _AuthMethodScreenState extends State<AuthMethodScreen> {
       setState(() => _showAiError = true);
       return;
     }
-    if (_aiConsent) widget.onAiConsentChanged?.call(true);
+    if (widget.testerReentry) {
+      widget.onTesterAiContinue?.call();
+    } else if (_aiConsent) {
+      widget.onAiConsentChanged?.call(true);
+    }
     action();
   }
 
@@ -178,15 +187,42 @@ class _AuthMethodScreenState extends State<AuthMethodScreen> {
                 children: [
                   Semantics(
                     label: context.l10n.onboardingAiConsentLabel,
-                    child: Checkbox(
-                      key: const Key('onboarding-ai-consent'),
-                      value: _aiAccepted,
-                      activeColor: OnboardingTheme.warmInk,
-                      isError: _showAiError,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      onChanged: (value) => _setAiAccepted(value ?? false),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Checkbox(
+                          key: const Key('onboarding-ai-consent'),
+                          value: _aiAccepted,
+                          fillColor: const WidgetStatePropertyAll(
+                            Colors.transparent,
+                          ),
+                          checkColor: Colors.transparent,
+                          side: BorderSide.none,
+                          isError: _showAiError,
+                          onChanged: (value) => _setAiAccepted(value ?? false),
+                        ),
+                        IgnorePointer(
+                          child: SvgPicture.asset(
+                            _aiAccepted
+                                ? 'assets/onboarding/ai-consent-checked.svg'
+                                : 'assets/onboarding/ai-consent-unchecked.svg',
+                            key: ValueKey(
+                              _aiAccepted
+                                  ? 'ai-consent-checked'
+                                  : 'ai-consent-unchecked',
+                            ),
+                            width: 24,
+                            height: 24,
+                            excludeFromSemantics: true,
+                            colorFilter: ColorFilter.mode(
+                              _showAiError
+                                  ? OnboardingTheme.error
+                                  : OnboardingTheme.warmInk,
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Expanded(

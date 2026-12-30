@@ -54,10 +54,15 @@ import '../features/share/share_image_screen.dart';
 import '../l10n/l10n.dart';
 import '../shared/data/legal_links.dart';
 import '../shared/data/languages.dart';
+import '../shared/data/signup_ai_consent.dart';
 import '../shared/models/onboarding_stage.dart';
 import '../shared/state/auth_state.dart';
 import '../shared/state/interface_language.dart';
 import '../shared/state/profile_state.dart';
+import '../shared/state/chat_ai_consent.dart';
+import '../shared/state/signup_ai_consent_intent.dart';
+import '../shared/state/signup_ai_notice_consent.dart';
+import '../shared/state/tester_ai_reentry.dart';
 import '../shared/util/open_url.dart';
 import 'dev_menu.dart';
 
@@ -438,8 +443,11 @@ final GoRouter blabRouter = GoRouter(
     ),
     _blabRoute(
       path: '/auth/login',
-      builder: (context, state) =>
-          _authMethodRoute(context: context, mode: AuthMode.logIn),
+      builder: (context, state) => _authMethodRoute(
+        context: context,
+        mode: AuthMode.logIn,
+        fromTesterReentry: state.uri.queryParameters['ai-reentry'] == '1',
+      ),
     ),
     _blabRoute(
       path: '/auth/finish-email-signup',
@@ -731,6 +739,7 @@ Future<void> _openOnboardingDestination(
 ) async {
   final location = switch (destination) {
     OnboardingDestination.legacyAuth => '/auth',
+    OnboardingDestination.testerAiLogin => '/auth/login?ai-reentry=1',
     OnboardingDestination.welcome => '/onboarding/welcome',
     OnboardingDestination.confirmName => '/onboarding/name',
     OnboardingDestination.language => '/onboarding/language',
@@ -878,8 +887,68 @@ Future<void> _acknowledgeIntroAndResolve(
   if (context.mounted) context.go('/bootstrap');
 }
 
-Future<void> _continueWithGoogle(BuildContext context, WidgetRef ref) async {
-  await ref.read(socialAuthActionProvider)('google');
+/// Drops a pending sign-up acceptance when the account picker is cancelled or
+/// fails, so a later sign-in can never inherit it.
+void _discardSignupAiConsent(WidgetRef ref) {
+  if (!kRequireSignupAiConsent) return;
+  ref.read(signupAiConsentIntentProvider).clear();
+}
+
+/// Binds a sign-up acceptance to the account that just signed in. Never
+/// readable from the outside: the intent is consumed here or not at all.
+Future<void> _bindSignupAiConsent(WidgetRef ref) async {
+  if (!kRequireSignupAiConsent) return;
+  final intent = ref.read(signupAiConsentIntentProvider);
+  final userId = ref.read(supabaseAuthServiceProvider).currentUser?.id;
+  if (userId == null) {
+    intent.clear();
+    return;
+  }
+  await bindSignupAiConsent(
+    intent: intent,
+    consent: ref.read(chatAiConsentServiceProvider),
+    notice: ref.read(signupAiNoticeServiceProvider),
+    userId: userId,
+  );
+}
+
+Future<void> _bindTesterAiReentry(ProviderContainer container) async {
+  final user = container.read(supabaseAuthServiceProvider).currentUser;
+  await container
+      .read(testerAiReentryProvider)
+      .bind(
+        authenticatedUserId: user?.id,
+        markedTester: user?.appMetadata[testerAiReentryMarker] == true,
+        save: (id) => container
+            .read(signupAiNoticeServiceProvider)
+            .accept(
+              id,
+              noticeVersion: kSignupAiNoticeVersion,
+              includeTranslation: false,
+            ),
+      );
+  container.invalidate(chatAiConsentProvider);
+}
+
+Future<void> _continueWithGoogle(
+  BuildContext context,
+  WidgetRef ref, {
+  required bool testerReentry,
+}) async {
+  final container = ProviderScope.containerOf(context);
+  try {
+    await ref.read(socialAuthActionProvider)('google');
+  } catch (_) {
+    _discardSignupAiConsent(ref);
+    if (testerReentry) container.read(testerAiReentryProvider).discardChoice();
+    rethrow;
+  }
+  if (testerReentry) {
+    await _bindTesterAiReentry(container);
+  } else {
+    await _bindSignupAiConsent(ref);
+  }
+  if (!context.mounted) return;
   final user = ref.read(supabaseAuthServiceProvider).currentUser;
   await queueGuestInterfaceLanguageSync(
     isNewAccount:
@@ -900,20 +969,62 @@ Future<void> _continueWithGoogle(BuildContext context, WidgetRef ref) async {
 Widget _authMethodRoute({
   required BuildContext context,
   required AuthMode mode,
+  bool fromTesterReentry = false,
 }) {
   return Consumer(
     builder: (context, ref, _) {
       final locale = ref.watch(interfaceLanguageProvider);
+      final reentry = ref.read(testerAiReentryProvider);
+      final testerReentry =
+          kRequireSignupAiConsent &&
+          testerAiReentryEnabled &&
+          fromTesterReentry &&
+          reentry.needsLogin;
+      if (mode == AuthMode.logIn) {
+        ref.read(signupAiConsentIntentProvider).clear();
+      }
       return AuthMethodScreen(
+        key: ValueKey((mode, testerReentry)),
+        testerReentry: testerReentry,
+        onTesterAiContinue: testerReentry ? reentry.choose : null,
         mode: mode,
         interfaceLanguageCode: locale.code,
-        onBack: () => context.go(
-          '/onboarding/understood-language',
-          extra: 'onboarding-back',
-        ),
-        onGoogle: () => _continueWithGoogle(context, ref),
+        aiConsentRequired: kRequireSignupAiConsent,
+        onAiConsentChanged: (accepted) {
+          if (!kRequireSignupAiConsent) return;
+          final intent = ref.read(signupAiConsentIntentProvider);
+          if (accepted) {
+            intent.record();
+          } else {
+            intent.clear();
+          }
+        },
+        onBack: () {
+          reentry.discardChoice();
+          context.go(
+            testerReentry
+                ? '/onboarding/welcome'
+                : '/onboarding/understood-language',
+            extra: 'onboarding-back',
+          );
+        },
+        onGoogle: () =>
+            _continueWithGoogle(context, ref, testerReentry: testerReentry),
         onApple: () async {
-          await ref.read(socialAuthActionProvider)('apple');
+          final container = ProviderScope.containerOf(context);
+          try {
+            await ref.read(socialAuthActionProvider)('apple');
+          } catch (_) {
+            _discardSignupAiConsent(ref);
+            if (testerReentry) reentry.discardChoice();
+            rethrow;
+          }
+          if (testerReentry) {
+            await _bindTesterAiReentry(container);
+          } else {
+            await _bindSignupAiConsent(ref);
+          }
+          if (!context.mounted) return;
           final user = ref.read(supabaseAuthServiceProvider).currentUser;
           await queueGuestInterfaceLanguageSync(
             isNewAccount:
@@ -931,11 +1042,16 @@ Widget _authMethodRoute({
           }
         },
         onEmail: () => context.go(
-          mode == AuthMode.signUp ? '/auth/signup/email' : '/auth/login/email',
+          mode == AuthMode.signUp
+              ? '/auth/signup/email'
+              : testerReentry
+              ? '/auth/login/email?ai-reentry=1'
+              : '/auth/login/email',
         ),
-        onSwitchMode: () => context.go(
-          mode == AuthMode.signUp ? '/auth/login' : '/auth/signup',
-        ),
+        onSwitchMode: () {
+          reentry.discardChoice();
+          context.go(mode == AuthMode.signUp ? '/auth/login' : '/auth/signup');
+        },
         onChangeInterfaceLanguage: (code) => ref
             .read(interfaceLanguageProvider.notifier)
             .set(interfaceLanguageForCode(code)),
@@ -982,8 +1098,19 @@ Future<void> _finishEmailAuth(
   BuildContext context,
   AuthMode mode, {
   bool pending = false,
+  bool testerReentry = false,
 }) async {
   final container = ProviderScope.containerOf(context);
+  if (mode == AuthMode.signUp) {
+    await bindSignupAiConsentForContainer(container);
+  } else if (kRequireSignupAiConsent) {
+    container.read(signupAiConsentIntentProvider).clear();
+    if (testerReentry) {
+      await _bindTesterAiReentry(container);
+    } else {
+      container.read(testerAiReentryProvider).discardChoice();
+    }
+  }
   await queueGuestInterfaceLanguageSync(
     isNewAccount: mode == AuthMode.signUp,
     userId: container.read(supabaseAuthServiceProvider).currentUser?.id,
@@ -1011,12 +1138,25 @@ Widget _emailAuthRoute({
   required GoRouterState state,
   required AuthMode mode,
 }) {
+  final testerReentry =
+      kRequireSignupAiConsent &&
+      testerAiReentryEnabled &&
+      mode == AuthMode.logIn &&
+      state.uri.queryParameters['ai-reentry'] == '1';
   return Consumer(
     builder: (context, ref, _) => EmailAuthScreen(
       mode: mode,
       initialEmail: state.uri.queryParameters['email'],
-      onBack: () =>
-          context.go(mode == AuthMode.signUp ? '/auth/signup' : '/auth/login'),
+      onBack: () {
+        ref.read(testerAiReentryProvider).discardChoice();
+        context.go(
+          mode == AuthMode.signUp
+              ? '/auth/signup'
+              : testerReentry
+              ? '/auth/login?ai-reentry=1'
+              : '/auth/login',
+        );
+      },
       onPendingSignup: mode != AuthMode.signUp
           ? null
           : (email) async {
@@ -1026,13 +1166,28 @@ Widget _emailAuthRoute({
                 context.go('/auth/verify-email', extra: email);
               }
             },
-      onAuthenticated: () => _finishEmailAuth(context, mode),
-      onForgotPassword: (email) => context.push(
-        Uri(
-          path: '/auth/forgot',
-          queryParameters: {if (email.isNotEmpty) 'email': email},
-        ).toString(),
-      ),
+      onAuthenticated: () =>
+          _finishEmailAuth(context, mode, testerReentry: testerReentry),
+      onForgotPassword: (email) async {
+        // If they use the recovery link instead, the next successful login
+        // must present the unchecked choice again.
+        ref.read(testerAiReentryProvider).discardChoice();
+        if (testerReentry) {
+          context.go(
+            Uri(
+              path: '/auth/forgot',
+              queryParameters: {if (email.isNotEmpty) 'email': email},
+            ).toString(),
+          );
+          return;
+        }
+        await context.push(
+          Uri(
+            path: '/auth/forgot',
+            queryParameters: {if (email.isNotEmpty) 'email': email},
+          ).toString(),
+        );
+      },
       onExistingAccount: (_) => context.go('/auth/login'),
     ),
   );

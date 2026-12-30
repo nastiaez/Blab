@@ -57,6 +57,8 @@ void main() {
     required VoidCallback onLogin,
     double scale = 1,
     bool aiConsent = true,
+    bool testerReentry = false,
+    VoidCallback? onTesterContinue,
     VoidCallback? onPrivacy,
     ValueChanged<bool>? onAiConsentChanged,
     AuthMode mode = AuthMode.signUp,
@@ -90,6 +92,8 @@ void main() {
           onTerms: () {},
           onPrivacy: onPrivacy ?? () {},
           aiConsentRequired: aiConsent,
+          testerReentry: testerReentry,
+          onTesterAiContinue: onTesterContinue,
           onAiConsentChanged: onAiConsentChanged,
         ),
       ),
@@ -260,9 +264,52 @@ void main() {
     });
   }
 
-  testWidgets('log in screen never displays the signup checkbox', (
-    tester,
-  ) async {
+  testWidgets(
+    'tester re-entry shows a visible tick state without a deletion button',
+    (tester) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final actions = <String>[];
+      await tester.pumpWidget(
+        app(
+          onEmail: () => actions.add('email'),
+          onGoogle: () => actions.add('google'),
+          onApple: () => actions.add('apple'),
+          onLogin: () {},
+          mode: AuthMode.logIn,
+          testerReentry: true,
+          onTesterContinue: () => actions.add('choice'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(_checkbox), findsOneWidget);
+      await capture(tester, 'login-unchecked.png');
+      final email = find.text('Continue with email');
+      await tester.tap(email);
+      await tester.pumpAndSettle();
+      expect(actions, isEmpty);
+      expect(find.text(_error), findsOneWidget);
+      expect(find.text('Delete account'), findsNothing);
+      const uncheckedIcon = ValueKey('ai-consent-unchecked');
+      const checkedIcon = ValueKey('ai-consent-checked');
+      expect(find.byKey(uncheckedIcon), findsOneWidget);
+      await tester.ensureVisible(find.byKey(_checkbox));
+      await tester.tap(find.byKey(_checkbox));
+      await tester.pumpAndSettle();
+      expect(find.byKey(uncheckedIcon), findsNothing);
+      expect(find.byKey(checkedIcon), findsOneWidget);
+      expect(tester.widget<Checkbox>(find.byKey(_checkbox)).value, isTrue);
+      await capture(tester, 'login-checked.png');
+      expect(actions, isEmpty);
+      await tester.ensureVisible(email);
+      await tester.tap(email);
+      expect(actions, ['choice', 'email']);
+    },
+  );
+
+  testWidgets('ordinary log in never displays the checkbox', (tester) async {
     var calls = 0;
     await tester.pumpWidget(
       app(
