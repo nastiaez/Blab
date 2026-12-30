@@ -21,7 +21,12 @@ import '../../shared/widgets/inline_setting_error.dart';
 
 /// PRD US-040 + US-041. Signal-symmetric privacy controls.
 class PrivacyScreen extends ConsumerStatefulWidget {
-  const PrivacyScreen({super.key});
+  const PrivacyScreen({
+    super.key,
+    this.aiConsentRequired = kRequireSignupAiConsent,
+  });
+
+  final bool aiConsentRequired;
 
   @override
   ConsumerState<PrivacyScreen> createState() => _PrivacyScreenState();
@@ -87,8 +92,13 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
     final typing = ref.watch(typingIndicatorsProvider);
     final read = ref.watch(readReceiptsProvider);
     final signedIn = ref.watch(currentUserIdProvider) != null;
-    final practiceAi = signedIn ? ref.watch(chatAiConsentProvider) : null;
-    final confirmedAi = ref.watch(confirmedChatAiConsentProvider);
+    final showPracticePreference = signedIn && !widget.aiConsentRequired;
+    final practiceAi = showPracticePreference
+        ? ref.watch(chatAiConsentProvider)
+        : null;
+    final confirmedAi = showPracticePreference
+        ? ref.watch(confirmedChatAiConsentProvider)
+        : null;
 
     return Scaffold(
       backgroundColor: BlabColors.appBackground,
@@ -146,9 +156,48 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
                 onRetry: _saving.isEmpty ? _retryFailedSetting : null,
               ),
             ],
-            // AI becomes required for every account once the sign-up switch is
-            // on, so there is nothing left to turn off here.
-            if (signedIn && !kRequireSignupAiConsent) ...[
+            if (signedIn && widget.aiConsentRequired) ...[
+              const SizedBox(height: 18),
+              BlabSectionCard(
+                children: [
+                  ListTile(
+                    key: const Key('withdraw-ai-agreement'),
+                    onTap: () => context.push('/profile/delete-account'),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    minTileHeight: 0,
+                    minVerticalPadding: 12,
+                    title: Text(
+                      context.l10n.withdrawAiAgreement,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        height: 1.43,
+                        letterSpacing: 0.25,
+                        fontWeight: FontWeight.w500,
+                        color: BlabColors.textPrimary,
+                      ),
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        context.l10n.withdrawAiAgreementCaption,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          height: 1.35,
+                          letterSpacing: 0.25,
+                          color: BlabColors.textMuted,
+                        ),
+                      ),
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: BlabColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (showPracticePreference) ...[
               const SizedBox(height: 18),
               BlabSectionCard(
                 key: const Key('practice-ai-privacy-settings-card'),

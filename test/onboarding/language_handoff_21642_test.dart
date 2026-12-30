@@ -6,11 +6,14 @@ import 'package:blab/shared/models/onboarding_stage.dart';
 import 'package:blab/shared/services/profile_service.dart';
 import 'package:blab/shared/services/supabase_auth_service.dart';
 import 'package:blab/shared/state/auth_state.dart';
+import 'package:blab/shared/state/chat_ai_consent.dart';
 import 'package:blab/shared/state/profile_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../support/chat_ai_consent_fixture.dart';
 
 class NoNetwork implements SupabaseClient {
   @override
@@ -109,6 +112,9 @@ void main() {
             supabaseAuthServiceProvider.overrideWithValue(Auth(client)),
             profileServiceProvider.overrideWithValue(profile),
             currentProfileProvider.overrideWith((ref) async => profile.value),
+            chatAiConsentServiceProvider.overrideWithValue(
+              const AllowedChatAiFixture(),
+            ),
             onboardingRefreshEnabledProvider.overrideWith((ref) async => true),
           ],
         );
@@ -147,6 +153,9 @@ void main() {
           supabaseAuthServiceProvider.overrideWithValue(Auth(client)),
           profileServiceProvider.overrideWithValue(profile),
           currentProfileProvider.overrideWith((ref) async => profile.value),
+          chatAiConsentServiceProvider.overrideWithValue(
+            const AllowedChatAiFixture(),
+          ),
           onboardingRefreshEnabledProvider.overrideWith((ref) async => true),
         ],
       );

@@ -3,18 +3,26 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/signup_ai_consent.dart';
 import 'auth_state.dart';
 
 // Bump with the server when the Practice sharing notice materially changes.
 const _practiceNoticeVersion = 1;
 
-/// Separate permissions: a translation-only choice never authorizes
-/// corrections or entry into Practice.
+/// The pre-launch scopes remain separate. Only a current all-chat agreement
+/// authorizes chat in required mode.
 class ChatAiConsent {
-  const ChatAiConsent({this.practice = false, this.translation = false})
-    : ownerId = null;
+  const ChatAiConsent({
+    this.practice = false,
+    this.translation = false,
+    this.noticeVersion,
+  }) : ownerId = null;
 
-  const ChatAiConsent._bound(this.ownerId, this.practice, this.translation);
+  ChatAiConsent._bound(String userId, ChatAiConsent value)
+    : ownerId = userId,
+      practice = value.practice,
+      translation = value.translation,
+      noticeVersion = value.noticeVersion;
 
   factory ChatAiConsent.fromRpc(Object? json) {
     if (json is! Map ||
@@ -22,7 +30,9 @@ class ChatAiConsent {
         json['translation'] is! bool) {
       throw const FormatException('Invalid chat AI consent response');
     }
+    final version = json['notice_version'];
     return ChatAiConsent(
+      noticeVersion: version is int ? version : null,
       practice: json['practice'] as bool,
       translation: json['translation'] as bool,
     );
@@ -31,6 +41,10 @@ class ChatAiConsent {
   final String? ownerId;
   final bool practice;
   final bool translation;
+  final int? noticeVersion;
+
+  bool get acceptedAllChatAgreement =>
+      noticeVersion == kSignupAiNoticeVersion && practice && translation;
 }
 
 abstract interface class ChatAiConsentService {
@@ -92,7 +106,7 @@ class ChatAiConsentNotifier extends AsyncNotifier<ChatAiConsent> {
     _mutation = null;
     if (userId == null) return const ChatAiConsent();
     final loaded = await ref.watch(chatAiConsentServiceProvider).read(userId);
-    return ChatAiConsent._bound(userId, loaded.practice, loaded.translation);
+    return ChatAiConsent._bound(userId, loaded);
   }
 
   /// Never optimistically claim permission or revocation before a receipt.
@@ -124,9 +138,7 @@ class ChatAiConsentNotifier extends AsyncNotifier<ChatAiConsent> {
           saved.practice != allowed) {
         throw StateError('Chat AI consent not confirmed');
       }
-      state = AsyncData(
-        ChatAiConsent._bound(userId, saved.practice, saved.translation),
-      );
+      state = AsyncData(ChatAiConsent._bound(userId, saved));
     } finally {
       if (identical(_mutation, mutation)) _mutation = null;
     }

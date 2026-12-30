@@ -826,11 +826,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nextAction => 'Weiter';
 
   @override
-  String get onboardingLearningLanguageTitle => 'Language you want to learn';
+  String get onboardingLearningLanguageTitle =>
+      'Sprache, die du lernen möchtest';
 
   @override
   String get onboardingLearningLanguageSubtitle =>
-      'Choose the language you want to practise in your chats. You can change it later.';
+      'Wähle die Sprache, die du in deinen Chats üben möchtest. Du kannst sie später ändern.';
 
   @override
   String get languageYouUnderstandTitle => 'Sprache, die du verstehst';
@@ -1980,6 +1981,16 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get signupUnavailable =>
       'Die Registrierung konnte nicht abgeschlossen werden. Bitte versuche es gleich noch einmal.';
+
+  @override
+  String get allChatAiAgreementTitle => 'KI-Einwilligung';
+
+  @override
+  String get withdrawAiAgreement => 'KI-Einwilligung widerrufen';
+
+  @override
+  String get withdrawAiAgreementCaption =>
+      'Öffnet „Konto löschen“. Wenn du dein Konto löschst, werden künftig keine Nachrichten mehr mit KI-Diensten geteilt.';
 
   @override
   String get onboardingAiConsentLabel =>
