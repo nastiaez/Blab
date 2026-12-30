@@ -99,7 +99,9 @@ Future<void> bindSignupAiConsent({
 
 /// Container flavour of the binding for the email sign-up completion path,
 /// which resolves providers from [ProviderScope] instead of a [WidgetRef].
-Future<void> bindSignupAiConsentForContainer(ProviderContainer container) async {
+Future<void> bindSignupAiConsentForContainer(
+  ProviderContainer container,
+) async {
   if (!kRequireSignupAiConsent) return;
   final intent = container.read(signupAiConsentIntentProvider);
   final userId = container.read(supabaseAuthServiceProvider).currentUser?.id;

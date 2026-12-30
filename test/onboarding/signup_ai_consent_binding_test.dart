@@ -91,7 +91,9 @@ void main() {
         userId: _userId,
       );
       expect(consent.calls, ['read:$_userId']);
-      expect(notice.accepted, ['$_userId:v$kSignupAiNoticeVersion:translation=true']);
+      expect(notice.accepted, [
+        '$_userId:v$kSignupAiNoticeVersion:translation=true',
+      ]);
     });
 
     test('an account that already agreed is never touched', () async {
@@ -162,7 +164,9 @@ void main() {
         userId: _userId,
         includeTranslation: false,
       );
-      expect(notice.accepted, ['$_userId:v$kSignupAiNoticeVersion:translation=false']);
+      expect(notice.accepted, [
+        '$_userId:v$kSignupAiNoticeVersion:translation=false',
+      ]);
     });
   });
 }
