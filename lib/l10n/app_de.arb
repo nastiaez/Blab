@@ -693,6 +693,5 @@
   "onboardingAiConsentLabel": "Erlaube Blab, deine Nachrichten zur Übersetzung oder Korrektur an OpenAI zu senden.",
   "onboardingAiConsentLearnMore": "Erfahre mehr darüber,",
   "onboardingAiConsentDataLink": "wie Blab deine Daten verarbeitet",
-  "onboardingAiConsentRequired": "Bitte stimme KI-Übersetzungen und -Korrekturen zu, um fortzufahren.",
-  "freshAccountRequiresSignUp": "Für diese Anmeldung gibt es kein Blab-Konto. Erstelle ein Konto über „Registrieren“ und akzeptiere die KI-Einwilligung."
+  "onboardingAiConsentRequired": "Bitte stimme KI-Übersetzungen und -Korrekturen zu, um fortzufahren."
 }

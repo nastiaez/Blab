@@ -3557,12 +3557,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please agree to AI translation and corrections to continue.'**
   String get onboardingAiConsentRequired;
-
-  /// No description provided for @freshAccountRequiresSignUp.
-  ///
-  /// In en, this message translates to:
-  /// **'No Blab account exists for that sign-in. Create an account with Sign up and accept the AI agreement.'**
-  String get freshAccountRequiresSignUp;
 }
 
 class _AppLocalizationsDelegate

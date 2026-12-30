@@ -1,8 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../shared/data/signup_ai_consent.dart';
 import '../../../shared/state/auth_state.dart';
-import '../../../shared/state/chat_ai_consent.dart';
 import '../../../shared/models/onboarding_stage.dart';
 import 'language_draft.dart';
 import '../../../shared/state/interface_language.dart';
@@ -21,22 +19,8 @@ final onboardingDestinationProvider = FutureProvider<OnboardingDestination>((
   );
   final auth = ref.watch(supabaseAuthServiceProvider);
   final session = auth.currentSession;
-  if (kRequireSignupAiConsent && session != null) {
-    ChatAiConsent? consent;
-    try {
-      consent = await ref
-          .watch(chatAiConsentServiceProvider)
-          .read(session.user.id);
-    } catch (_) {
-      // Neither a failed read nor a malformed receipt is an agreement.
-    }
-    if (!ref.mounted || auth.currentSession?.user.id != session.user.id) {
-      return OnboardingDestination.bootstrap;
-    }
-    if (consent?.acceptedAllChatAgreement != true) {
-      return OnboardingDestination.requiredAiPermission;
-    }
-  }
+  // Existing accounts are never blocked: the all-chat AI agreement is
+  // collected at sign-up only. An account without it keeps the app it had.
   if (session == null) {
     return resolveOnboardingDestination(
       OnboardingResolverInput(

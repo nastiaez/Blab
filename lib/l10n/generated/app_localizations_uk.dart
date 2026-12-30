@@ -1987,8 +1987,4 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get onboardingAiConsentRequired =>
       'Щоб продовжити, погодьтеся на переклад і виправлення за допомогою ШІ.';
-
-  @override
-  String get freshAccountRequiresSignUp =>
-      'Облікового запису Blab для цього входу не існує. Створіть обліковий запис через «Реєстрація» та прийміть згоду на використання ШІ.';
 }

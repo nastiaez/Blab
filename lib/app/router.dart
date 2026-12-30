@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import '../features/auth/email_code_screen.dart';
 import '../shared/services/account_transition_gate.dart';
+import '../shared/services/local_account_data_store.dart';
 import '../shared/data/app_channel.dart';
 import 'dart:async';
 
@@ -356,7 +357,7 @@ GoRouter _createBlabRouter(Session? Function() currentSession) => GoRouter(
     if (kRequireSignupAiConsent)
       _blabRoute(
         path: kRequiredAiPermissionLocation,
-        builder: (_, _) => const _RequiredAiPermissionRoute(),
+        builder: (_, _) => const _AgreementRouteRetired(),
       ),
     _blabRoute(
       path: '/onboarding/welcome',
@@ -458,8 +459,6 @@ GoRouter _createBlabRouter(Session? Function() currentSession) => GoRouter(
         context: context,
         mode: AuthMode.logIn,
         fromTesterReentry: state.uri.queryParameters['ai-reentry'] == '1',
-        freshAccountRefused:
-            state.uri.queryParameters['new-account-refused'] == '1',
       ),
     ),
     _blabRoute(
@@ -977,7 +976,7 @@ Future<void> _continueWithGoogle(
     if (testerReentry) container.read(testerAiReentryProvider).discardChoice();
     rethrow;
   }
-  if (!testerReentry && await _refuseFreshSocialAccount(ref, mode)) {
+  if (!testerReentry && await _discardFreshSocialAccount(ref, mode)) {
     return;
   }
   if (testerReentry) {
@@ -1003,12 +1002,11 @@ Future<void> _continueWithGoogle(
   }
 }
 
-/// Log in must never create an account: every account is created through
-/// sign-up with the required AI agreement accepted. A social sign-in that
-/// produced a brand-new identity is signed out again and reported as an
-/// error. An existing account without the agreement keeps the ordinary
-/// required-agreement route.
-Future<bool> _refuseFreshSocialAccount(WidgetRef ref, AuthMode mode) async {
+/// Log in must never create an account. A social sign-in that produced a
+/// brand-new identity is deleted again, because accounts are only created
+/// through Sign up with the AI agreement accepted. Existing accounts are
+/// untouched and keep their access.
+Future<bool> _discardFreshSocialAccount(WidgetRef ref, AuthMode mode) async {
   if (mode != AuthMode.logIn || !kRequireSignupAiConsent) return false;
   final auth = ref.read(supabaseAuthServiceProvider);
   final user = auth.currentUser;
@@ -1019,18 +1017,18 @@ Future<bool> _refuseFreshSocialAccount(WidgetRef ref, AuthMode mode) async {
       )) {
     return false;
   }
-  // An account that already holds the current agreement was created through
-  // sign-up as intended, even if it signs in again immediately.
-  try {
-    final receipt = await ref.read(chatAiConsentServiceProvider).read(user.id);
-    if (receipt.acceptedAllChatAgreement) return false;
-  } catch (_) {
-    // Unconfirmed permission is treated as no agreement for a brand-new
-    // identity, so Log in still cannot be a way around sign-up.
-  }
   _discardSignupAiConsent(ref);
-  await auth.signOut();
-  blabRouter.go('/auth/login?new-account-refused=1');
+  try {
+    await auth.deleteAccount(
+      clearLocalData: const LocalAccountDataStore().clearForOwner,
+    );
+  } catch (_) {
+    // Fall back to ending the session so the account still cannot be used.
+    try {
+      await auth.signOut();
+    } catch (_) {}
+  }
+  blabRouter.go('/auth/login');
   return true;
 }
 
@@ -1038,7 +1036,6 @@ Widget _authMethodRoute({
   required BuildContext context,
   required AuthMode mode,
   bool fromTesterReentry = false,
-  bool freshAccountRefused = false,
 }) {
   return Consumer(
     builder: (context, ref, _) {
@@ -1053,8 +1050,7 @@ Widget _authMethodRoute({
         ref.read(signupAiConsentIntentProvider).clear();
       }
       return AuthMethodScreen(
-        key: ValueKey((mode, testerReentry, freshAccountRefused)),
-        freshAccountRefused: mode == AuthMode.logIn && freshAccountRefused,
+        key: ValueKey((mode, testerReentry)),
         testerReentry: testerReentry,
         onTesterAiContinue: testerReentry ? reentry.choose : null,
         mode: mode,
@@ -1093,7 +1089,7 @@ Widget _authMethodRoute({
             if (testerReentry) reentry.discardChoice();
             rethrow;
           }
-          if (!testerReentry && await _refuseFreshSocialAccount(ref, mode)) {
+          if (!testerReentry && await _discardFreshSocialAccount(ref, mode)) {
             return;
           }
           if (testerReentry) {
@@ -1336,50 +1332,17 @@ class _LanguageSetupRoute extends ConsumerWidget {
   }
 }
 
-class _RequiredAiPermissionRoute extends ConsumerWidget {
-  const _RequiredAiPermissionRoute();
+/// The required-agreement screen is retired: existing accounts keep access
+/// and new accounts accept at sign-up. This URL resolves like any other.
+class _AgreementRouteRetired extends StatelessWidget {
+  const _AgreementRouteRetired();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final locale = ref.watch(interfaceLanguageProvider);
-    final auth = ref.watch(supabaseAuthServiceProvider);
-    ref.watch(authSessionProvider);
-    final userId = auth.currentUser?.id;
-    if (userId == null) return const _ProfileLoadingScreen();
-    return AuthMethodScreen(
-      key: ValueKey(userId),
-      mode: AuthMode.logIn,
-      interfaceLanguageCode: locale.code,
-      onBack: () {},
-      onGoogle: () async {},
-      onEmail: () {},
-      onSwitchMode: () {},
-      onChangeInterfaceLanguage: (code) => ref
-          .read(interfaceLanguageProvider.notifier)
-          .set(interfaceLanguageForCode(code)),
-      onTerms: () => openExternalUrl(kTermsUrl),
-      onPrivacy: () => openExternalUrl(kPrivacyPolicyUrl),
-      onAiDetails: () => openExternalUrl(kAiProcessingPolicyUrl),
-      onDeleteAccount: () => openExternalUrl(kDeleteAccountUrl),
-      onAcceptAgreement: () async {
-        final notice = ref.read(signupAiNoticeServiceProvider);
-        final consent = ref.read(chatAiConsentServiceProvider);
-        await notice.accept(
-          userId,
-          noticeVersion: kSignupAiNoticeVersion,
-          includeTranslation: true,
-        );
-        final receipt = await consent.read(userId);
-        if (!context.mounted) return;
-        if (auth.currentUser?.id != userId ||
-            !receipt.acceptedAllChatAgreement) {
-          throw StateError('All-chat AI agreement not confirmed');
-        }
-        ref.invalidate(chatAiConsentProvider);
-        ref.invalidate(onboardingDestinationProvider);
-        context.go('/bootstrap');
-      },
-    );
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) GoRouter.of(context).go('/bootstrap');
+    });
+    return const _ProfileLoadingScreen();
   }
 }
 
