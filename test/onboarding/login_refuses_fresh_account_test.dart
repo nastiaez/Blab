@@ -47,35 +47,32 @@ void main() {
     },
   );
 
-  testWidgets(
-    'ordinary Log in shows no refusal message',
-    (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            theme: blabTheme,
-            locale: const Locale('en'),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            home: AuthMethodScreen(
-              mode: AuthMode.logIn,
-              interfaceLanguageCode: 'en',
-              onBack: () {},
-              onGoogle: () async {},
-              onEmail: () {},
-              onSwitchMode: () {},
-              onChangeInterfaceLanguage: (_) async {},
-              onTerms: () {},
-              onPrivacy: () {},
-            ),
+  testWidgets('ordinary Log in shows no refusal message', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: blabTheme,
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: AuthMethodScreen(
+            mode: AuthMode.logIn,
+            interfaceLanguageCode: 'en',
+            onBack: () {},
+            onGoogle: () async {},
+            onEmail: () {},
+            onSwitchMode: () {},
+            onChangeInterfaceLanguage: (_) async {},
+            onTerms: () {},
+            onPrivacy: () {},
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('No Blab account exists for that sign-in'),
-        findsNothing,
-      );
-    },
-  );
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('No Blab account exists for that sign-in'),
+      findsNothing,
+    );
+  });
 }

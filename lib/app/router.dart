@@ -1022,9 +1022,7 @@ Future<bool> _refuseFreshSocialAccount(WidgetRef ref, AuthMode mode) async {
   // An account that already holds the current agreement was created through
   // sign-up as intended, even if it signs in again immediately.
   try {
-    final receipt = await ref
-        .read(chatAiConsentServiceProvider)
-        .read(user.id);
+    final receipt = await ref.read(chatAiConsentServiceProvider).read(user.id);
     if (receipt.acceptedAllChatAgreement) return false;
   } catch (_) {
     // Unconfirmed permission is treated as no agreement for a brand-new
@@ -1095,8 +1093,7 @@ Widget _authMethodRoute({
             if (testerReentry) reentry.discardChoice();
             rethrow;
           }
-          if (!testerReentry &&
-              await _refuseFreshSocialAccount(ref, mode)) {
+          if (!testerReentry && await _refuseFreshSocialAccount(ref, mode)) {
             return;
           }
           if (testerReentry) {
