@@ -56,6 +56,7 @@ import 'package:blab/shared/services/message_translator.dart';
 import 'package:blab/shared/services/profile_service.dart';
 import 'package:blab/shared/services/push_notification_gateway.dart';
 import 'package:blab/shared/services/push_token_repository.dart';
+import 'package:blab/shared/services/supabase_auth_service.dart';
 import 'package:blab/shared/state/auth_state.dart';
 import 'package:blab/shared/state/chat_ai_consent.dart';
 import 'package:blab/features/profile/privacy_screen.dart';
@@ -70,6 +71,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show User;
 import 'package:visibility_detector/visibility_detector.dart';
 
 /// Reader: interface language English, but primary known language Ukrainian
@@ -555,6 +557,7 @@ ProviderContainer _containerForHeader(
   TargetedTranslateMessageFn? retryTranslate,
   Future<Map<String, dynamic>> Function()? accessCheck,
   EmailAuthAction? emailAuth,
+  SupabaseAuthService? authService,
   Future<OnboardingDestination> Function()? resolveDestination,
   ChatAiConsentService? chatAiService,
 }) {
@@ -566,6 +569,8 @@ ProviderContainer _containerForHeader(
         ).overrideWith((_) => Stream.value(mentionMembers)),
       if (emailAuth != null)
         emailAuthActionProvider.overrideWithValue(emailAuth),
+      if (authService != null)
+        supabaseAuthServiceProvider.overrideWithValue(authService),
       chatServiceProvider.overrideWithValue(service),
       onboardingDestinationProvider.overrideWith(
         (_) async => resolveDestination == null
@@ -3873,6 +3878,14 @@ class _PracticeEntryService extends _PrimaryKnownLanguageChatService {
   }
 }
 
+class _PracticeEntryAuth implements SupabaseAuthService {
+  @override
+  User? currentUser;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// BLA-6: actual Chats → ChatScreen journey; service responses are controlled.
 /// Persistence here is a service readback, not live database evidence.
 Future<void> runPracticeEntryJourney(
@@ -3887,12 +3900,23 @@ Future<void> runPracticeEntryJourney(
   }
   VisibilityDetectorController.instance.updateInterval = Duration.zero;
   final service = _PracticeEntryService();
+  final auth = _PracticeEntryAuth();
   var loginCalls = 0;
   final container = _containerForHeader(
     service,
     knownLanguages: ['en'],
     primaryKnownLanguage: 'en',
-    emailAuth: (_) async => loginCalls++,
+    authService: afterLogin ? auth : null,
+    emailAuth: (_) async {
+      loginCalls++;
+      auth.currentUser = User(
+        id: 'alice',
+        appMetadata: const {},
+        userMetadata: const {},
+        aud: 'authenticated',
+        createdAt: '2026-01-01',
+      );
+    },
     isOnline: withPendingInvite,
     resolveDestination: () async => await loadPendingInvite() == null
         ? OnboardingDestination.chats
@@ -3901,7 +3925,7 @@ Future<void> runPracticeEntryJourney(
   if (afterLogin) container.read(openingAnimationGateProvider).claim();
   final router = GoRouter(
     routes: blabRouter.configuration.routes,
-    initialLocation: afterLogin ? '/auth?mode=login' : '/chats',
+    initialLocation: afterLogin ? '/auth/login' : '/chats',
   );
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -3916,6 +3940,11 @@ Future<void> runPracticeEntryJourney(
   );
   await _settle(tester);
   if (afterLogin) {
+    final emailEntry = find.text('Continue with email');
+    await tester.ensureVisible(emailEntry);
+    await tester.tap(emailEntry);
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/auth/login/email');
     await tester.enterText(find.byType(TextField).at(0), 'qa@blab.test');
     await tester.enterText(find.byType(TextField).at(1), 'Blab-local-123!');
     final submit = find.text('Log in').last;
