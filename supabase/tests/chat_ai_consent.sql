@@ -70,7 +70,7 @@ do $$ begin
     if sqlerrm <> 'practice_ai_notice_required' then raise; end if;
   end;
   begin
-    perform public.set_practice_ai_consent(true, 2);
+    perform public.set_practice_ai_consent(true, 3);
     raise exception 'wrong notice version accepted';
   exception when invalid_parameter_value then null;
   end;
@@ -115,7 +115,7 @@ end $$;
 set local role authenticated;
 set local request.jwt.claims to '{"role":"authenticated","sub":"a1111111-1111-4111-8111-111111111111"}';
 do $$ begin
-  if public.set_practice_ai_consent(true, 1) is distinct from '{"practice":true,"translation":true}'::jsonb then
+  if public.set_practice_ai_consent(true, 2) is distinct from '{"practice":true,"translation":true}'::jsonb then
     raise exception 'unexpected setter result or lost translation decision';
   end if;
 end $$;
@@ -125,7 +125,7 @@ do $$ begin
   if not exists (select from private.chat_ai_consent
       where user_id = 'a1111111-1111-4111-8111-111111111111'
         and practice_epoch <> 'a5555555-5555-4555-8555-555555555555'
-        and practice_notice_version = 1 and practice_notice_accepted_at is not null) then
+        and practice_notice_version = 2 and practice_notice_accepted_at is not null) then
     raise exception 'notice acceptance did not record a new dated epoch';
   end if;
 end $$;
@@ -154,7 +154,7 @@ insert into public.messages(id,chat_id,sender_id,body,ai_practice_requested) val
  ('a4444444-4444-4444-8444-444444444444','a3333333-3333-4333-8333-333333333333',auth.uid(),'Authored in Normal',true);
 update public.chat_members set mode = 'practice' where user_id = auth.uid();
 -- A repeated accept must not invalidate a grant stamped under the current notice.
-select public.set_practice_ai_consent(true, 1);
+select public.set_practice_ai_consent(true, 2);
 
 set local request.jwt.claims to '{"role":"authenticated","sub":"a2222222-2222-4222-8222-222222222222"}';
 select pg_temp.decision(false, false);
@@ -216,7 +216,7 @@ select pg_temp.fixture_dispatch('7', 'a1111111-1111-4111-8111-111111111111', fal
 reset role;
 set local role authenticated;
 set local request.jwt.claims to '{"role":"authenticated","sub":"a1111111-1111-4111-8111-111111111111"}';
-select public.set_practice_ai_consent(false, 1);
+select public.set_practice_ai_consent(false, 2);
 select pg_temp.decision(false, false);
 reset role;
 set local role service_role;

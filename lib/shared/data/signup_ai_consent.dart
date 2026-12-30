@@ -1,17 +1,10 @@
 /// Release switch for the required sign-up AI permission.
 ///
-/// The permission gate itself is implemented and covered by tests. Keep this
-/// off until all of the following are true:
-///
-/// * the privacy review confirms that using Blab may depend on this
-///   permission, and settles the legal basis and how it is withdrawn;
-/// * the published Privacy Policy and Terms describe the same rule as the app;
-/// * the server accepts [kSignupAiNoticeVersion] (see
-///   `supabase/migrations/20261229000001_signup_ai_notice_v2.sql`, which is
-///   prepared but must not be applied before this switch is turned on);
-/// * the accepted permission is bound to the account that is actually created,
-///   never to a stale guest tick.
-const bool kRequireSignupAiConsent = false;
+/// Source integration does not authorize distribution. Before shipping a build
+/// with this enabled, confirm the legal basis and withdrawal path, publish
+/// matching notices, deploy the coordinated backend migration, and verify
+/// end-to-end that acceptance is bound to the authenticated account.
+const bool kRequireSignupAiConsent = true;
 
 /// Version of the permission wording that this build presents and records.
 ///
