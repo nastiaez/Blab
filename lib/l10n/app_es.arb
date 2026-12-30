@@ -4,7 +4,6 @@
   "resendSignupCode": "Reenviar código",
   "codeVerifying": "Verificando…",
   "codeInvalid": "El código no es válido o ha caducado. Solicita otro.",
-
   "@@locale": "es",
   "appName": "Blab",
   "wordHelpPending": "La ayuda de palabras aún no está disponible.",
@@ -694,5 +693,6 @@
   "onboardingAiConsentLabel": "Permite que Blab comparta tus mensajes con OpenAI para traducirlos o corregirlos.",
   "onboardingAiConsentLearnMore": "Más información sobre",
   "onboardingAiConsentDataLink": "cómo trata Blab tus datos",
-  "onboardingAiConsentRequired": "Para continuar, acepta las traducciones y correcciones con IA."
+  "onboardingAiConsentRequired": "Para continuar, acepta las traducciones y correcciones con IA.",
+  "freshAccountRequiresSignUp": "No existe una cuenta de Blab para ese inicio de sesión. Crea una cuenta con «Registrarse» y acepta el consentimiento para el uso de IA."
 }

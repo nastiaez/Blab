@@ -458,6 +458,8 @@ GoRouter _createBlabRouter(Session? Function() currentSession) => GoRouter(
         context: context,
         mode: AuthMode.logIn,
         fromTesterReentry: state.uri.queryParameters['ai-reentry'] == '1',
+        freshAccountRefused:
+            state.uri.queryParameters['new-account-refused'] == '1',
       ),
     ),
     _blabRoute(
@@ -965,6 +967,7 @@ Future<void> _continueWithGoogle(
   BuildContext context,
   WidgetRef ref, {
   required bool testerReentry,
+  required AuthMode mode,
 }) async {
   final container = ProviderScope.containerOf(context);
   try {
@@ -973,6 +976,9 @@ Future<void> _continueWithGoogle(
     _discardSignupAiConsent(ref);
     if (testerReentry) container.read(testerAiReentryProvider).discardChoice();
     rethrow;
+  }
+  if (!testerReentry && await _refuseFreshSocialAccount(ref, mode)) {
+    return;
   }
   if (testerReentry) {
     await _bindTesterAiReentry(container);
@@ -997,10 +1003,44 @@ Future<void> _continueWithGoogle(
   }
 }
 
+/// Log in must never create an account: every account is created through
+/// sign-up with the required AI agreement accepted. A social sign-in that
+/// produced a brand-new identity is signed out again and reported as an
+/// error. An existing account without the agreement keeps the ordinary
+/// required-agreement route.
+Future<bool> _refuseFreshSocialAccount(WidgetRef ref, AuthMode mode) async {
+  if (mode != AuthMode.logIn || !kRequireSignupAiConsent) return false;
+  final auth = ref.read(supabaseAuthServiceProvider);
+  final user = auth.currentUser;
+  if (user == null ||
+      !isNewAuthAccount(
+        createdAt: user.createdAt,
+        lastSignInAt: user.lastSignInAt,
+      )) {
+    return false;
+  }
+  // An account that already holds the current agreement was created through
+  // sign-up as intended, even if it signs in again immediately.
+  try {
+    final receipt = await ref
+        .read(chatAiConsentServiceProvider)
+        .read(user.id);
+    if (receipt.acceptedAllChatAgreement) return false;
+  } catch (_) {
+    // Unconfirmed permission is treated as no agreement for a brand-new
+    // identity, so Log in still cannot be a way around sign-up.
+  }
+  _discardSignupAiConsent(ref);
+  await auth.signOut();
+  blabRouter.go('/auth/login?new-account-refused=1');
+  return true;
+}
+
 Widget _authMethodRoute({
   required BuildContext context,
   required AuthMode mode,
   bool fromTesterReentry = false,
+  bool freshAccountRefused = false,
 }) {
   return Consumer(
     builder: (context, ref, _) {
@@ -1015,7 +1055,8 @@ Widget _authMethodRoute({
         ref.read(signupAiConsentIntentProvider).clear();
       }
       return AuthMethodScreen(
-        key: ValueKey((mode, testerReentry)),
+        key: ValueKey((mode, testerReentry, freshAccountRefused)),
+        freshAccountRefused: mode == AuthMode.logIn && freshAccountRefused,
         testerReentry: testerReentry,
         onTesterAiContinue: testerReentry ? reentry.choose : null,
         mode: mode,
@@ -1039,8 +1080,12 @@ Widget _authMethodRoute({
             extra: 'onboarding-back',
           );
         },
-        onGoogle: () =>
-            _continueWithGoogle(context, ref, testerReentry: testerReentry),
+        onGoogle: () => _continueWithGoogle(
+          context,
+          ref,
+          testerReentry: testerReentry,
+          mode: mode,
+        ),
         onApple: () async {
           final container = ProviderScope.containerOf(context);
           try {
@@ -1049,6 +1094,10 @@ Widget _authMethodRoute({
             _discardSignupAiConsent(ref);
             if (testerReentry) reentry.discardChoice();
             rethrow;
+          }
+          if (!testerReentry &&
+              await _refuseFreshSocialAccount(ref, mode)) {
+            return;
           }
           if (testerReentry) {
             await _bindTesterAiReentry(container);

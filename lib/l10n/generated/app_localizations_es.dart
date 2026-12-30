@@ -1996,4 +1996,8 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get onboardingAiConsentRequired =>
       'Para continuar, acepta las traducciones y correcciones con IA.';
+
+  @override
+  String get freshAccountRequiresSignUp =>
+      'No existe una cuenta de Blab para ese inicio de sesión. Crea una cuenta con «Registrarse» y acepta el consentimiento para el uso de IA.';
 }

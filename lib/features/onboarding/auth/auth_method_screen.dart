@@ -32,6 +32,7 @@ class AuthMethodScreen extends StatefulWidget {
     this.onDeleteAccount,
     this.testerReentry = false,
     this.onTesterAiContinue,
+    this.freshAccountRefused = false,
     super.key,
   });
 
@@ -62,6 +63,11 @@ class AuthMethodScreen extends StatefulWidget {
   final ValueChanged<bool>? onAiConsentChanged;
   final bool testerReentry;
   final VoidCallback? onTesterAiContinue;
+
+  /// A social sign-in on Log in that would have created a brand-new account
+  /// was refused, because an account can only be created through sign-up
+  /// with the required AI agreement accepted.
+  final bool freshAccountRefused;
 
   @override
   State<AuthMethodScreen> createState() => _AuthMethodScreenState();
@@ -185,10 +191,10 @@ class _AuthMethodScreenState extends State<AuthMethodScreen> {
           onPressed: _busy ? null : () => _continueSignUp(widget.onEmail),
         ),
       ],
-      if (_error != null) ...[
+      if (_error != null || widget.freshAccountRefused) ...[
         const SizedBox(height: 10),
         Text(
-          _error!,
+          _error ?? context.l10n.freshAccountRequiresSignUp,
           textAlign: TextAlign.center,
           style: const TextStyle(color: OnboardingTheme.error, fontSize: 13),
         ),

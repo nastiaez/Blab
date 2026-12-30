@@ -4,7 +4,6 @@
   "resendSignupCode": "Resend code",
   "codeVerifying": "Verifying…",
   "codeInvalid": "That code didn’t work. Check it or request a new one.",
-
   "@@locale": "en",
   "appName": "Blab",
   "wordHelpPending": "Word help is not ready yet.",
@@ -834,5 +833,6 @@
   "onboardingAiConsentLabel": "Allow Blab to share your messages with OpenAI for translation or correction.",
   "onboardingAiConsentLearnMore": "Learn more about",
   "onboardingAiConsentDataLink": "how Blab handles your data",
-  "onboardingAiConsentRequired": "Please agree to AI translation and corrections to continue."
+  "onboardingAiConsentRequired": "Please agree to AI translation and corrections to continue.",
+  "freshAccountRequiresSignUp": "No Blab account exists for that sign-in. Create an account with Sign up and accept the AI agreement."
 }
