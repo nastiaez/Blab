@@ -88,8 +88,32 @@ select pg_temp.path(4, 2, 'consent_required', false);
 set local role authenticated;
 select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub',pg_temp.uid(1))::text, true);
 select public.set_practice_ai_consent(true, 3);
-select pg_temp.check_case('v3 accepted and legacy keys intact', public.get_chat_ai_consent() =
-  '{"practice":true,"translation":false,"notice_version":3}');
+-- Regression (parent review): the client gate requires notice_version=3 AND
+-- practice AND translation, and issues a single RPC for v3. A v3 accept that
+-- left translation false trapped every new signup on the agreement screen.
+select pg_temp.check_case('v3 accept grants both scopes in one write', public.get_chat_ai_consent() =
+  '{"practice":true,"translation":true,"notice_version":3}');
+-- The private schema stays unreadable to authenticated users; inspect the
+-- stored decision as the migration owner, then return to the authenticated role.
+reset role;
+create temp table v3_receipt as
+  select practice_epoch, practice_notice_accepted_at, translation_allowed
+    from private.chat_ai_consent where user_id = pg_temp.uid(1);
+select pg_temp.check_case('v3 accept records a dated epoch and translation grant',
+  exists (select from v3_receipt
+          where practice_epoch is not null and practice_notice_accepted_at is not null
+            and translation_allowed));
+set local role authenticated;
+select public.set_practice_ai_consent(true, 3);
+reset role;
+select pg_temp.check_case('repeat v3 accept is idempotent and keeps both scopes',
+  (select c.practice_epoch = r.practice_epoch
+        and c.practice_notice_accepted_at = r.practice_notice_accepted_at
+        and c.translation_allowed and r.translation_allowed
+     from private.chat_ai_consent c cross join v3_receipt r
+     where c.user_id = pg_temp.uid(1)));
+set local role authenticated;
+select 'PASS: repeat v3 accept is idempotent and keeps both scopes';
 insert into public.messages(id,chat_id,sender_id,body,created_at) values
  (pg_temp.mid(5),pg_temp.uid(10),auth.uid(),'V3 Practice flag absent',clock_timestamp()),
  (pg_temp.mid(6),pg_temp.uid(10),auth.uid(),'V3 to edit',clock_timestamp()),
@@ -194,7 +218,11 @@ select pg_temp.check_case('retained old edit/delete leases cannot dispatch', boo
 set local role authenticated;
 select set_config('request.jwt.claims', jsonb_build_object('role','authenticated','sub',pg_temp.uid(1))::text, true);
 select public.set_practice_ai_consent(false, 3);
+select pg_temp.check_case('v3 revoke clears both scopes',
+  public.get_chat_ai_consent() = '{"practice":false,"translation":false,"notice_version":null}');
 select public.set_practice_ai_consent(true, 3);
+select pg_temp.check_case('v3 reaccept restores both scopes',
+  public.get_chat_ai_consent() = '{"practice":true,"translation":true,"notice_version":3}');
 reset role;
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 select pg_temp.path(5, 2, 'consent_required', false);

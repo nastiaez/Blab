@@ -67,11 +67,16 @@ begin
   if p_allowed is null or p_notice_version is null or p_notice_version not in (1, 2, 3) then
     raise invalid_parameter_value using message = 'invalid_practice_ai_notice';
   end if;
+  -- Notice v3 is the all-chat agreement: it authorizes Practice AND recipient
+  -- translation in one write, because the client gate requires both and must
+  -- not issue a second RPC that could fail after the agreement was recorded.
+  -- Versions 1 and 2 keep their exact Practice-only behaviour.
   insert into private.chat_ai_consent as c
-    (user_id, practice_epoch, practice_notice_version, practice_notice_accepted_at)
+    (user_id, practice_epoch, practice_notice_version, practice_notice_accepted_at, translation_allowed)
     values (v_user, case when p_allowed then gen_random_uuid() end,
                     case when p_allowed then p_notice_version end,
-                    case when p_allowed then clock_timestamp() end)
+                    case when p_allowed then clock_timestamp() end,
+                    p_allowed and p_notice_version = 3)
   on conflict (user_id) do update set
     -- Keep idempotent accept on the same notice, but never reuse a legacy or revoked epoch.
     practice_epoch = case when not p_allowed then null
@@ -79,7 +84,8 @@ begin
       else excluded.practice_epoch end,
     practice_notice_version = excluded.practice_notice_version,
     practice_notice_accepted_at = case when p_allowed and c.practice_notice_version = p_notice_version
-      and c.practice_epoch is not null then c.practice_notice_accepted_at else excluded.practice_notice_accepted_at end
+      and c.practice_epoch is not null then c.practice_notice_accepted_at else excluded.practice_notice_accepted_at end,
+    translation_allowed = case when p_notice_version = 3 then p_allowed else c.translation_allowed end
   returning c.* into v_decision;
   return jsonb_build_object('practice', v_decision.practice_epoch is not null
                                         and v_decision.practice_notice_version in (1, 2, 3),
