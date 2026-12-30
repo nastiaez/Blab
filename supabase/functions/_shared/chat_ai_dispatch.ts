@@ -6,7 +6,7 @@ export function practiceDispatchGuard(
   rpc: QaRpc,
   message: string,
   source: string,
-  leases: ReadonlyArray<{ id: string; lease: string }>,
+  leases: ReadonlyArray<{ id: string; lease: string; noticeVersion?: number }>,
   nonce: unknown,
   bounded: boolean,
 ): DispatchGuard {

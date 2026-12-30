@@ -729,6 +729,8 @@ Do not start Step N+1 until Step N is fully `[x]`.
 
 ## Changelog
 
+- 2026-12-30 — FR-13 (28671): notice v3 authorizes preparation of new direct and group text in Normal and Practice via the guarded EU Vercel-to-OpenAI route only. Keep original display rules, notice v1/v2 scope, and deletion retention unchanged.
+
 - 2026-12-29 — BLA-157 (US-014) in progress: fit the existing chat settings menu to its localized rows, align both chevrons, and keep the selected language beside its chevron. Preserve both current actions and wrap only when the screen or text size requires it. Keep the Normal/Practice switch immediately before ⋮ at standard text size; preserve the accessibility reflow when it does not fit. Approved preview (28357); 32 localized geometry cases cover both modes, chat types, standard text, and 200% text. Native verification remains open.
 - 2026-12-03 — Android chat attachment picker (approval 24546): use the system picker or document fallback without media-library access; retain Camera and the existing photo preview and send flow. Native review and closed-test delivery remain separate gates.
 - 2026-10-10 — Added and owner-approved the app-owned Blab opening animation from the exact orange wordmark vectors: `a → la → bla → blab`, with an intact reacting `a`, walking `l`, and duplicated `b` hopping over `la` while those letters duck together. Replaced the old completed-wordmark native splash with an icon-free warm cream surface, coordinated animation completion with the real onboarding resolver, limited playback to cold process launches, and added Reduced Motion/static fallback coverage. Focused tests, profile packaging, emulator install, cold/warm launch checks, and frame-by-frame review pass; signed-release verification remains open.

@@ -115,6 +115,10 @@ jobs:
         run: |
           project_id=$(sed -nE 's/^project_id = "([^"]+)"/\1/p' supabase/config.toml | head -n 1)
           docker exec -i -e PGOPTIONS='-c blab.allow_chat_ai_consent_fixture=isolated-local-only' "supabase_db_$project_id" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/chat_ai_consent.sql
+      - name: Verify all-chat AI notice v3 authorization and erasure
+        run: |
+          project_id=$(sed -nE 's/^project_id = "([^"]+)"/\1/p' supabase/config.toml | head -n 1)
+          docker exec -i -e PGOPTIONS='-c blab.allow_all_chat_ai_v3_fixture=isolated-local-only' "supabase_db_$project_id" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/all_chat_ai_v3.sql
       - name: Verify atomic message batch persistence
         run: |
           project_id=$(sed -nE 's/^project_id = "([^"]+)"/\1/p' supabase/config.toml | head -n 1)

@@ -7,9 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 const _userId = '11111111-1111-1111-1111-111111111111';
 
 class _FakeConsent implements ChatAiConsentService {
-  _FakeConsent({this.practice = false, this.readError});
+  _FakeConsent({this.practice = false, this.noticeVersion, this.readError});
 
   final bool practice;
+  final int? noticeVersion;
   final Object? readError;
   final List<String> calls = [];
 
@@ -17,7 +18,11 @@ class _FakeConsent implements ChatAiConsentService {
   Future<ChatAiConsent> read(String userId) async {
     calls.add('read:$userId');
     if (readError != null) throw readError!;
-    return ChatAiConsent(practice: practice, translation: false);
+    return ChatAiConsent(
+      practice: practice,
+      translation: practice,
+      noticeVersion: noticeVersion,
+    );
   }
 
   @override
@@ -97,7 +102,7 @@ void main() {
     });
 
     test('an account that already agreed is never touched', () async {
-      final consent = _FakeConsent(practice: true);
+      final consent = _FakeConsent(practice: true, noticeVersion: 3);
       final notice = _FakeNotice();
       final intent = SignupAiConsentIntent()..record();
       await bindSignupAiConsent(
@@ -109,6 +114,17 @@ void main() {
       expect(notice.accepted, isEmpty);
       // The acceptance is consumed either way: it can never bind later.
       expect(intent.accepted, isFalse);
+    });
+
+    test('a legacy receipt does not count as an all-chat agreement', () async {
+      final notice = _FakeNotice();
+      await bindSignupAiConsent(
+        intent: SignupAiConsentIntent()..record(),
+        consent: _FakeConsent(practice: true, noticeVersion: 2),
+        notice: notice,
+        userId: _userId,
+      );
+      expect(notice.accepted, ['$_userId:v3:translation=true']);
     });
 
     test('a failed write does not replay and does not throw', () async {
@@ -155,18 +171,17 @@ void main() {
       expect(notice.accepted.single, startsWith('$_userId:'));
     });
 
-    test('recipient translation can be left out', () async {
+    test('legacy recipient translation can be left out', () async {
       final notice = _FakeNotice();
       await bindSignupAiConsent(
         intent: SignupAiConsentIntent()..record(),
         consent: _FakeConsent(),
         notice: notice,
         userId: _userId,
+        noticeVersion: 2,
         includeTranslation: false,
       );
-      expect(notice.accepted, [
-        '$_userId:v$kSignupAiNoticeVersion:translation=false',
-      ]);
+      expect(notice.accepted, ['$_userId:v2:translation=false']);
     });
   });
 }

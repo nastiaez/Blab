@@ -16,6 +16,7 @@ import {
 } from "../translate-message/single_call.ts";
 import { providerCredentials } from "../translate-message/contract.ts";
 import {
+  ALL_CHAT_AI_NOTICE_VERSION,
   SINGLE_CALL_POLICY,
   TRANSLATION_DECLINED,
 } from "../translate-message/rulebook.ts";
@@ -40,6 +41,8 @@ type Admin = {
   ) => PromiseLike<{ data: unknown; error: unknown }>;
 };
 
+const V3_ROUTE_REQUIRED = "all_chat_ai_verified_route_required";
+
 type Generator = (
   viewers: PreparedViewer[],
   onFailure: (viewer: PreparedViewer, error: unknown) => void,
@@ -58,7 +61,11 @@ export async function runMessageBatch(
   const failedVariants = new Map<string, string>();
   try {
     const prepared = await admin.rpc("prepare_translation_viewers", {
-      p_leases: jobs.map((job) => ({ id: job.id, lease: job.lease_token })),
+      p_leases: jobs.map((job) => ({
+        id: job.id,
+        lease: job.lease_token,
+        noticeVersion: ALL_CHAT_AI_NOTICE_VERSION,
+      })),
     });
     if (prepared.error || !Array.isArray(prepared.data)) {
       throw new Error("prepare_failed");
@@ -99,6 +106,9 @@ export async function runMessageBatch(
           messageId: p.messageId as string,
           text: p.text as string,
           mentions: p.mentions,
+          noticeVersion: p.noticeVersion === ALL_CHAT_AI_NOTICE_VERSION
+            ? ALL_CHAT_AI_NOTICE_VERSION
+            : undefined,
           sourceHash: p.sourceHash as string,
           targetLang: p.targetLang as string,
           interfaceLang: p.interfaceLang as string,
@@ -149,6 +159,10 @@ export async function runMessageBatch(
       qaNonce = reservation.data;
     }
     const viewers = pending.map((p) => p.viewer);
+    const allChat = viewers[0].noticeVersion === ALL_CHAT_AI_NOTICE_VERSION;
+    if (viewers.some((v) => v.noticeVersion !== viewers[0].noticeVersion)) {
+      throw new Error("invalid_preparation");
+    }
     const deferred = new Set<string>();
     const generate = async (vs: PreparedViewer[]) => {
       const onFailure = (v: PreparedViewer, error: unknown) => {
@@ -168,6 +182,9 @@ export async function runMessageBatch(
           environment: Deno.env.get("BLAB_ENV"),
           openRouterProviderPolicy: Deno.env.get("OPENROUTER_PROVIDER_POLICY"),
         })[0];
+        if (allChat && credential?.provider !== "vercel") {
+          throw new Error(V3_ROUTE_REQUIRED);
+        }
         if (!credential) throw new Error("missing_provider_key");
         const source = vs[0];
         // Bind exactly the bytes from the validated primary source, before mentions
@@ -203,6 +220,7 @@ export async function runMessageBatch(
           ) => ({
             id: job.id,
             lease: job.lease_token,
+            ...(allChat ? { noticeVersion: ALL_CHAT_AI_NOTICE_VERSION } : {}),
           })),
           qaNonce,
           qa,
@@ -366,7 +384,10 @@ export async function runMessageBatch(
       const outcome = planJobOutcome({
         status: jobReason === PRACTICE_AI_DENIED ||
             jobReason === VERCEL_QA_REQUIRED ||
-            jobReason === VERCEL_PRACTICE_INACTIVE
+            jobReason === VERCEL_PRACTICE_INACTIVE ||
+            jobReason === V3_ROUTE_REQUIRED ||
+            (viewer?.noticeVersion === ALL_CHAT_AI_NOTICE_VERSION &&
+              jobReason === "provider_privacy_unverified")
           ? 409
           : jobReason === TRANSLATION_DECLINED ||
               isMentionIntegrityFailure(jobReason)

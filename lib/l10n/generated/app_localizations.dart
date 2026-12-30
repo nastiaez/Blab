@@ -3516,6 +3516,24 @@ abstract class AppLocalizations {
   /// **'We couldn’t complete signup. Please try again in a moment.'**
   String get signupUnavailable;
 
+  /// No description provided for @allChatAiAgreementTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI agreement'**
+  String get allChatAiAgreementTitle;
+
+  /// No description provided for @withdrawAiAgreement.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw AI agreement'**
+  String get withdrawAiAgreement;
+
+  /// No description provided for @withdrawAiAgreementCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Takes you to Delete account. Deleting your account stops future AI sharing.'**
+  String get withdrawAiAgreementCaption;
+
   /// No description provided for @onboardingAiConsentLabel.
   ///
   /// In en, this message translates to:

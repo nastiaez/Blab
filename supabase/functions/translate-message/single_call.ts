@@ -19,6 +19,7 @@ import {
   unsupportedSourceScript,
 } from "./contract.ts";
 import {
+  ALL_CHAT_AI_NOTICE_VERSION,
   SINGLE_CALL_POLICY,
   TRANSLATION_DECLINED,
   WORD_HELP_POLICY,
@@ -33,6 +34,7 @@ export type PreparedViewer = {
   targetLang: string;
   interfaceLang: string;
   mentions?: unknown;
+  noticeVersion?: number;
   context?: unknown;
   formContext?: unknown;
 };
@@ -95,7 +97,22 @@ export async function generateMessageOnce(
     compactPlan(viewers, protectedData.mentions.length > 0).request;
   const source = viewers[0].text;
   const unsupported = unsupportedSourceScript(originalSource);
-  if (unsupported || isProtectedLiteralMessage(originalSource)) {
+  const originalOnly = unsupported || isProtectedLiteralMessage(originalSource);
+  const allChat = viewers[0].noticeVersion === ALL_CHAT_AI_NOTICE_VERSION;
+  if (allChat && credential.provider !== "vercel") {
+    throw new Error("all_chat_ai_verified_route_required");
+  }
+  const response = !originalOnly || allChat
+    ? await fetchChatCompletion(credential, request, {
+      fetchImpl,
+      timeoutMs: credential.timeoutMs ?? SINGLE_CALL_POLICY.timeoutMs,
+    })
+    : undefined;
+  if (response && !response.ok) {
+    throw new Error("provider_http_" + response.status);
+  }
+  if (originalOnly) {
+    await response?.body?.cancel();
     return Object.fromEntries(
       viewers.map(
         (v) => [
@@ -114,11 +131,7 @@ export async function generateMessageOnce(
       ),
     ) as Record<string, TranslationResult>;
   }
-  const response = await fetchChatCompletion(credential, request, {
-    fetchImpl,
-    timeoutMs: credential.timeoutMs ?? SINGLE_CALL_POLICY.timeoutMs,
-  });
-  if (!response.ok) throw new Error(`provider_http_${response.status}`);
+  if (!response) throw new Error("invalid_message_batch");
   const payload = await response.json();
   const choice = payload.choices?.[0];
   if (

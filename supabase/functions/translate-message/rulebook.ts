@@ -141,6 +141,8 @@ export function acknowledgementPromptRule(): string {
   }), unchanged spelling is not by itself a translation failure. Accept it only when valid in the requested target language with the same meaning, tone and question intent. Use natural local spelling where needed. Do not exempt sentences containing these words, other loanwords, wrong-script copies, or source-classification conflicts. Meaning and target-language validity are required; the single-call path self-checks them and uses deterministic structural validation, not additional AI reviewers.`;
 }
 
+export const ALL_CHAT_AI_NOTICE_VERSION = 3;
+
 export const PREFERENCE_OWNERSHIP = {
   practice:
     "Viewer's applicable chat Learning Language and historical revision.",
@@ -148,9 +150,9 @@ export const PREFERENCE_OWNERSHIP = {
     "Viewer's Primary Known Language; legacy interfaceLang parameter denotes this language, not UI language.",
   interface: "Interface Language owns UI labels only.",
   normal:
-    "Known source languages retain authored text; unknown incoming text uses reader's Primary Known Language.",
+    "Display keeps authored text for known source languages and uses the reader’s Primary Known Language for unknown incoming text. Known-language display does not bypass all-chat AI preparation.",
   aidsOff:
-    "Original text, no new AI work; preserve completed history and cache isolation.",
+    "Show original text and preserve completed history and cache isolation. Turning learning aids off does not bypass all-chat AI preparation.",
 } as const;
 
 export function coreTranslationRules({
@@ -221,13 +223,16 @@ ${COMPACT_READING_SCRIPT_RULE}
 Only when the source contains validated selected mentions:
 ${SELECTED_MENTION_RULE}
 
+## Chat AI notice and provider eligibility
+Notice v${ALL_CHAT_AI_NOTICE_VERSION} is the all-chat AI agreement. Eligible new text in direct and group chats is prepared in Normal and Practice, independent of the legacy request flag or whether the viewer already knows the source language. Only the author's current notice and send-time epoch authorize this; no prior messages, edited or deleted messages, attachments, reports, system events, quotes, or surrounding messages are input. Notices v1 and v2 remain author-only Practice generation. The v3 source can only be sent through the EU Vercel AI Gateway restricted to OpenAI, with zero data retention and prompt training disabled; missing route guards or a failed privacy receipt do not fall back to another provider. Original delivery is independent of AI preparation.
+
 ## Group membership and output sharing
 ${GROUP_TRANSLATION_RULE}
 Deduplicate identical output contracts across eligible group viewers. Keep corrections private to the author. Bound each generation by output-token budget and at most four distinct viewer contracts, not four members. A larger group may use multiple bounded generations when genuinely different outputs are required; cached artifacts and original-only history require no generation. Durable message leases own this work, including visible-client recovery.
 
 Word-help metadata policy: ${WORD_HELP_POLICY.version}. Version optional word metadata separately; do not invalidate or retranslate completed sentence history. Repair only the affected metadata after comparing the retained sentence and source identity.
 
-One normal provider request covers a direct-chat viewer batch for the same message/source. Groups deduplicate identical outputs and use bounded batches for genuinely distinct outputs; continuation does not consume the failure-retry budget. No independent AI reviews, meaning-anchor calls or speculative hedges. Explicit model declines and mention-integrity failures stop automatic retries immediately; explicit manual Retry remains available. A decline leaves the original message in chat and does not create an AI result. Other durable retries occur only after actual failures. Context budget: ${SINGLE_CALL_POLICY.contextMessages} messages and ${SINGLE_CALL_POLICY.contextUtf8Bytes} UTF-8 bytes per viewer.
+One normal provider request covers a direct-chat viewer batch for the same message/source. Groups deduplicate identical outputs and use bounded batches for genuinely distinct outputs; continuation does not consume the failure-retry budget. No independent AI reviews, meaning-anchor calls or speculative hedges. Explicit model declines and mention-integrity failures stop automatic retries immediately; explicit manual Retry remains available. A decline leaves the original message in chat and does not create an AI result. Other durable retries occur only after actual failures. Chat AI provider requests omit all adjacent and quoted messages.
 
 ## Core translation behaviour (legacy full-schema reference)
 
