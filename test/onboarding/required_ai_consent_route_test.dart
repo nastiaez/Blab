@@ -222,6 +222,8 @@ void main() {
     }
   });
 
+  // Existing accounts are never blocked: the all-chat AI agreement is
+  // collected at sign-up only, so an account without it keeps the app it had.
   for (final (label, response) in <(String, Map<String, Object?>)>[
     (
       'no agreement',
@@ -234,18 +236,12 @@ void main() {
     ('fractional number type', _rpc(3.0)),
     ('missing version', {'practice': true, 'translation': true}),
   ]) {
-    testWidgets('$label is refused chat access', (tester) async {
+    testWidgets('$label keeps access without an accept prompt', (tester) async {
       final consent = _Consent(response);
       final router = await _mount(tester, consent);
-      expect(
-        router.routeInformationProvider.value.uri.path,
-        kRequiredAiPermissionLocation,
-      );
-      expect(find.byType(ChatsScreen), findsNothing);
-      expect(find.byType(AuthMethodScreen), findsOneWidget);
-      expect(find.byKey(_checkbox), findsOneWidget);
-      expect(find.text('Continue with Google'), findsNothing);
-      expect(find.text('Delete account'), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path, '/chats');
+      expect(find.byType(ChatsScreen), findsOneWidget);
+      expect(find.byKey(_checkbox), findsNothing);
       expect(consent.writes, isEmpty);
     });
   }
@@ -255,57 +251,6 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/chats');
     expect(find.byType(ChatsScreen), findsOneWidget);
     expect(find.byKey(_checkbox), findsNothing);
-  });
-
-  testWidgets(
-    'required permission stays closed until a bound write and receipt succeed',
-    (tester) async {
-      final consent = _Consent(_rpc(2))..rejectWrite = true;
-      await _mount(tester, consent);
-      Future<void> proceed() async {
-        await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
-        await tester.pumpAndSettle();
-      }
-
-      await proceed();
-      expect(consent.writes, isEmpty);
-      expect(
-        find.text(
-          'Please agree to AI translation and corrections to continue.',
-        ),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.byKey(_checkbox));
-      await tester.pumpAndSettle();
-      await proceed();
-      expect(consent.writes, [(_id, 3, true)]);
-      expect(find.byType(ChatsScreen), findsNothing);
-      expect(find.byKey(_checkbox), findsOneWidget);
-
-      consent.rejectWrite = false;
-      consent.omitReceipt = true;
-      await proceed();
-      expect(find.byType(ChatsScreen), findsNothing);
-      expect(find.byKey(_checkbox), findsOneWidget);
-
-      consent.omitReceipt = false;
-      await proceed();
-      expect(consent.writes, List.filled(3, (_id, 3, true)));
-      expect(find.byType(ChatsScreen), findsOneWidget);
-      expect(find.byKey(_checkbox), findsNothing);
-    },
-  );
-
-  testWidgets('pre-agreement account can open the public deletion page', (
-    tester,
-  ) async {
-    final urls = _recordExternalUrls(tester);
-    await _mount(tester, _Consent(_rpc(2)));
-    await tester.tap(find.text('Delete account'));
-    await tester.pumpAndSettle();
-    expect(urls, [kDeleteAccountUrl]);
-    expect(find.byType(ChatsScreen), findsNothing);
   });
 
   testWidgets('signup AI details opens the AI section of the policy', (

@@ -1969,8 +1969,4 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onboardingAiConsentRequired =>
       'Please agree to AI translation and corrections to continue.';
-
-  @override
-  String get freshAccountRequiresSignUp =>
-      'No Blab account exists for that sign-in. Create an account with Sign up and accept the AI agreement.';
 }

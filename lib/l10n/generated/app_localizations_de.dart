@@ -2005,8 +2005,4 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get onboardingAiConsentRequired =>
       'Bitte stimme KI-Übersetzungen und -Korrekturen zu, um fortzufahren.';
-
-  @override
-  String get freshAccountRequiresSignUp =>
-      'Für diese Anmeldung gibt es kein Blab-Konto. Erstelle ein Konto über „Registrieren“ und akzeptiere die KI-Einwilligung.';
 }
