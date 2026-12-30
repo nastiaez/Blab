@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/data/signup_ai_consent.dart';
 import '../../../shared/state/auth_state.dart';
 import '../../../shared/state/chat_ai_consent.dart';
-import '../../../shared/state/signup_ai_consent_intent.dart';
-import '../../../shared/state/tester_ai_reentry.dart';
 import '../../../shared/models/onboarding_stage.dart';
 import 'language_draft.dart';
 import '../../../shared/state/interface_language.dart';
@@ -23,27 +21,20 @@ final onboardingDestinationProvider = FutureProvider<OnboardingDestination>((
   );
   final auth = ref.watch(supabaseAuthServiceProvider);
   final session = auth.currentSession;
-  if (kRequireSignupAiConsent && testerAiReentryEnabled) {
+  if (kRequireSignupAiConsent && session != null) {
+    ChatAiConsent? consent;
     try {
-      final entry = await resolveTesterAiEntry(
-        enabled: true,
-        markedTester: session?.user.appMetadata[testerAiReentryMarker] == true,
-        userId: session?.user.id,
-        reentry: ref.read(testerAiReentryProvider),
-        signupChoicePending: ref.read(signupAiConsentIntentProvider).accepted,
-        sessionUnchanged: () => ref.mounted && auth.currentSession == session,
-        hasPermission: (id) async =>
-            (await ref.read(chatAiConsentServiceProvider).read(id)).practice,
-        signOutLocal: auth.signOutTesterSession,
-      );
-      if (entry == TesterAiEntry.login) {
-        return OnboardingDestination.testerAiLogin;
-      }
-      if (entry == TesterAiEntry.waitForAuth) {
-        return OnboardingDestination.bootstrap;
-      }
+      consent = await ref
+          .watch(chatAiConsentServiceProvider)
+          .read(session.user.id);
     } catch (_) {
-      return OnboardingDestination.retry;
+      // Neither a failed read nor a malformed receipt is an agreement.
+    }
+    if (!ref.mounted || auth.currentSession?.user.id != session.user.id) {
+      return OnboardingDestination.bootstrap;
+    }
+    if (consent?.acceptedAllChatAgreement != true) {
+      return OnboardingDestination.requiredAiPermission;
     }
   }
   if (session == null) {

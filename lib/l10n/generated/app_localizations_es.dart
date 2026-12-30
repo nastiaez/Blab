@@ -821,11 +821,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nextAction => 'Siguiente';
 
   @override
-  String get onboardingLearningLanguageTitle => 'Language you want to learn';
+  String get onboardingLearningLanguageTitle => 'Idioma que quieres aprender';
 
   @override
   String get onboardingLearningLanguageSubtitle =>
-      'Choose the language you want to practise in your chats. You can change it later.';
+      'Elige el idioma que quieres practicar en tus chats. Puedes cambiarlo más adelante.';
 
   @override
   String get languageYouUnderstandTitle => 'Idioma que entiendes';
@@ -1973,6 +1973,17 @@ class AppLocalizationsEs extends AppLocalizations {
       'No pudimos completar el registro. Vuelve a intentarlo en un momento.';
 
   @override
+  String get allChatAiAgreementTitle => 'Consentimiento para el uso de IA';
+
+  @override
+  String get withdrawAiAgreement =>
+      'Retirar el consentimiento para el uso de IA';
+
+  @override
+  String get withdrawAiAgreementCaption =>
+      'Te lleva a «Eliminar cuenta». Al eliminar tu cuenta, dejarás de compartir tus mensajes con servicios de IA.';
+
+  @override
   String get onboardingAiConsentLabel =>
       'Permite que Blab comparta tus mensajes con OpenAI para traducirlos o corregirlos.';
 
@@ -1985,4 +1996,8 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get onboardingAiConsentRequired =>
       'Para continuar, acepta las traducciones y correcciones con IA.';
+
+  @override
+  String get freshAccountRequiresSignUp =>
+      'No existe una cuenta de Blab para ese inicio de sesión. Crea una cuenta con «Registrarse» y acepta el consentimiento para el uso de IA.';
 }

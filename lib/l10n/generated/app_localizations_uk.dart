@@ -817,11 +817,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get nextAction => 'Далі';
 
   @override
-  String get onboardingLearningLanguageTitle => 'Language you want to learn';
+  String get onboardingLearningLanguageTitle => 'Мова, яку ти хочеш вивчати';
 
   @override
   String get onboardingLearningLanguageSubtitle =>
-      'Choose the language you want to practise in your chats. You can change it later.';
+      'Вибери мову, яку хочеш практикувати в чатах. Ти зможеш змінити її пізніше.';
 
   @override
   String get languageYouUnderstandTitle => 'Мова, яку ти розумієш';
@@ -1965,6 +1965,16 @@ class AppLocalizationsUk extends AppLocalizations {
       'Не вдалося завершити реєстрацію. Спробуйте ще раз за мить.';
 
   @override
+  String get allChatAiAgreementTitle => 'Згода на використання ШІ';
+
+  @override
+  String get withdrawAiAgreement => 'Відкликати згоду на використання ШІ';
+
+  @override
+  String get withdrawAiAgreementCaption =>
+      'Відкриває розділ «Видалити обліковий запис». Після видалення облікового запису повідомлення більше не передаватимуться сервісам ШІ.';
+
+  @override
   String get onboardingAiConsentLabel =>
       'Дозвольте Blab ділитися вашими повідомленнями з OpenAI для перекладу або виправлення.';
 
@@ -1977,4 +1987,8 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get onboardingAiConsentRequired =>
       'Щоб продовжити, погодьтеся на переклад і виправлення за допомогою ШІ.';
+
+  @override
+  String get freshAccountRequiresSignUp =>
+      'Облікового запису Blab для цього входу не існує. Створіть обліковий запис через «Реєстрація» та прийміть згоду на використання ШІ.';
 }

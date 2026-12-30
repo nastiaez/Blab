@@ -4,7 +4,6 @@
   "resendSignupCode": "Надіслати код ще раз",
   "codeVerifying": "Перевіряємо…",
   "codeInvalid": "Код недійсний або застарілий. Запросіть новий.",
-
   "@@locale": "uk",
   "appName": "Blab",
   "wordHelpPending": "Пояснення слова ще не готове.",
@@ -686,8 +685,14 @@
   "practiceAiConsentLoadError": "Не вдалося завантажити налаштування ШІ.",
   "notNow": "Не зараз",
   "signupUnavailable": "Не вдалося завершити реєстрацію. Спробуйте ще раз за мить.",
+  "allChatAiAgreementTitle": "Згода на використання ШІ",
+  "withdrawAiAgreement": "Відкликати згоду на використання ШІ",
+  "withdrawAiAgreementCaption": "Відкриває розділ «Видалити обліковий запис». Після видалення облікового запису повідомлення більше не передаватимуться сервісам ШІ.",
+  "onboardingLearningLanguageTitle": "Мова, яку ти хочеш вивчати",
+  "onboardingLearningLanguageSubtitle": "Вибери мову, яку хочеш практикувати в чатах. Ти зможеш змінити її пізніше.",
   "onboardingAiConsentLabel": "Дозвольте Blab ділитися вашими повідомленнями з OpenAI для перекладу або виправлення.",
   "onboardingAiConsentLearnMore": "Дізнайтеся більше про те,",
   "onboardingAiConsentDataLink": "як Blab обробляє ваші дані",
-  "onboardingAiConsentRequired": "Щоб продовжити, погодьтеся на переклад і виправлення за допомогою ШІ."
+  "onboardingAiConsentRequired": "Щоб продовжити, погодьтеся на переклад і виправлення за допомогою ШІ.",
+  "freshAccountRequiresSignUp": "Облікового запису Blab для цього входу не існує. Створіть обліковий запис через «Реєстрація» та прийміть згоду на використання ШІ."
 }

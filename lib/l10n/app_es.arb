@@ -4,7 +4,6 @@
   "resendSignupCode": "Reenviar código",
   "codeVerifying": "Verificando…",
   "codeInvalid": "El código no es válido o ha caducado. Solicita otro.",
-
   "@@locale": "es",
   "appName": "Blab",
   "wordHelpPending": "La ayuda de palabras aún no está disponible.",
@@ -686,8 +685,14 @@
   "practiceAiConsentLoadError": "No se pudo cargar tu preferencia de IA.",
   "notNow": "Ahora no",
   "signupUnavailable": "No pudimos completar el registro. Vuelve a intentarlo en un momento.",
+  "allChatAiAgreementTitle": "Consentimiento para el uso de IA",
+  "withdrawAiAgreement": "Retirar el consentimiento para el uso de IA",
+  "withdrawAiAgreementCaption": "Te lleva a «Eliminar cuenta». Al eliminar tu cuenta, dejarás de compartir tus mensajes con servicios de IA.",
+  "onboardingLearningLanguageTitle": "Idioma que quieres aprender",
+  "onboardingLearningLanguageSubtitle": "Elige el idioma que quieres practicar en tus chats. Puedes cambiarlo más adelante.",
   "onboardingAiConsentLabel": "Permite que Blab comparta tus mensajes con OpenAI para traducirlos o corregirlos.",
   "onboardingAiConsentLearnMore": "Más información sobre",
   "onboardingAiConsentDataLink": "cómo trata Blab tus datos",
-  "onboardingAiConsentRequired": "Para continuar, acepta las traducciones y correcciones con IA."
+  "onboardingAiConsentRequired": "Para continuar, acepta las traducciones y correcciones con IA.",
+  "freshAccountRequiresSignUp": "No existe una cuenta de Blab para ese inicio de sesión. Crea una cuenta con «Registrarse» y acepta el consentimiento para el uso de IA."
 }

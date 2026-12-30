@@ -1947,6 +1947,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'We couldn’t complete signup. Please try again in a moment.';
 
   @override
+  String get allChatAiAgreementTitle => 'AI agreement';
+
+  @override
+  String get withdrawAiAgreement => 'Withdraw AI agreement';
+
+  @override
+  String get withdrawAiAgreementCaption =>
+      'Takes you to Delete account. Deleting your account stops future AI sharing.';
+
+  @override
   String get onboardingAiConsentLabel =>
       'Allow Blab to share your messages with OpenAI for translation or correction.';
 
@@ -1959,4 +1969,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onboardingAiConsentRequired =>
       'Please agree to AI translation and corrections to continue.';
+
+  @override
+  String get freshAccountRequiresSignUp =>
+      'No Blab account exists for that sign-in. Create an account with Sign up and accept the AI agreement.';
 }

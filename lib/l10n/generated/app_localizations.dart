@@ -3516,6 +3516,24 @@ abstract class AppLocalizations {
   /// **'We couldn’t complete signup. Please try again in a moment.'**
   String get signupUnavailable;
 
+  /// No description provided for @allChatAiAgreementTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI agreement'**
+  String get allChatAiAgreementTitle;
+
+  /// No description provided for @withdrawAiAgreement.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw AI agreement'**
+  String get withdrawAiAgreement;
+
+  /// No description provided for @withdrawAiAgreementCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Takes you to Delete account. Deleting your account stops future AI sharing.'**
+  String get withdrawAiAgreementCaption;
+
   /// No description provided for @onboardingAiConsentLabel.
   ///
   /// In en, this message translates to:
@@ -3539,6 +3557,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please agree to AI translation and corrections to continue.'**
   String get onboardingAiConsentRequired;
+
+  /// No description provided for @freshAccountRequiresSignUp.
+  ///
+  /// In en, this message translates to:
+  /// **'No Blab account exists for that sign-in. Create an account with Sign up and accept the AI agreement.'**
+  String get freshAccountRequiresSignUp;
 }
 
 class _AppLocalizationsDelegate

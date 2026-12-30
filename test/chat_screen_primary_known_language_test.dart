@@ -683,6 +683,7 @@ Future<void> runPracticeAiConsentJourney(
   await _settle(tester);
   if (kRequireSignupAiConsent) {
     expect(popup, findsNothing);
+    expect(find.byKey(const Key('practice-ai-details-page')), findsNothing);
     expect(provider.read(effectiveChatModeProvider('chat-1')), ChatMode.normal);
     expect(api.writes, isEmpty);
     expect(requests, 0);
@@ -696,6 +697,7 @@ Future<void> runPracticeAiConsentJourney(
       find.byKey(const Key('practice-ai-privacy-settings-card')),
       findsNothing,
     );
+    expect(find.text('Withdraw AI agreement'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     provider.dispose();

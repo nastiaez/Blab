@@ -27,8 +27,12 @@ class AuthMethodScreen extends StatefulWidget {
     required this.onPrivacy,
     this.aiConsentRequired = kRequireSignupAiConsent,
     this.onAiConsentChanged,
+    this.onAiDetails,
+    this.onAcceptAgreement,
+    this.onDeleteAccount,
     this.testerReentry = false,
     this.onTesterAiContinue,
+    this.freshAccountRefused = false,
     super.key,
   });
 
@@ -42,6 +46,12 @@ class AuthMethodScreen extends StatefulWidget {
   final Future<void> Function(String languageCode) onChangeInterfaceLanguage;
   final VoidCallback onTerms;
   final VoidCallback onPrivacy;
+  final VoidCallback? onAiDetails;
+
+  /// Reuses the existing permission controls after sign-in, without offering
+  /// any account creation or login methods on the required route.
+  final Future<void> Function()? onAcceptAgreement;
+  final VoidCallback? onDeleteAccount;
 
   /// Whether new sign-ups must accept the AI permission before continuing.
   /// Defaults to the single release switch; tests and previews force it.
@@ -54,6 +64,11 @@ class AuthMethodScreen extends StatefulWidget {
   final bool testerReentry;
   final VoidCallback? onTesterAiContinue;
 
+  /// A social sign-in on Log in that would have created a brand-new account
+  /// was refused, because an account can only be created through sign-up
+  /// with the required AI agreement accepted.
+  final bool freshAccountRefused;
+
   @override
   State<AuthMethodScreen> createState() => _AuthMethodScreenState();
 }
@@ -65,7 +80,10 @@ class _AuthMethodScreenState extends State<AuthMethodScreen> {
   bool _showAiError = false;
   final _aiDetails = TapGestureRecognizer();
 
+  bool get _agreementOnly => widget.onAcceptAgreement != null;
+
   bool get _aiConsent =>
+      _agreementOnly ||
       (widget.mode == AuthMode.signUp && widget.aiConsentRequired) ||
       widget.testerReentry;
 
@@ -119,58 +137,64 @@ class _AuthMethodScreenState extends State<AuthMethodScreen> {
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final scroll =
         largeText || (_aiConsent && MediaQuery.sizeOf(context).height < 760);
-    _aiDetails.onTap = _aiConsent ? widget.onPrivacy : null;
+    _aiDetails.onTap = _aiConsent
+        ? widget.onAiDetails ?? widget.onPrivacy
+        : null;
     final methodControls = <Widget>[
       Text(
-        isSignUp
+        _agreementOnly
+            ? context.l10n.allChatAiAgreementTitle
+            : isSignUp
             ? context.l10n.signupMethodTitle
             : context.l10n.loginMethodTitle,
         textAlign: TextAlign.center,
         style: OnboardingTheme.headline,
       ),
-      const SizedBox(height: 52),
-      BlabAuthMethodButton.onboarding(
-        label: context.l10n.continueWithGoogle,
-        leading: SvgPicture.asset(
-          'assets/onboarding/google.svg',
-          key: const Key('google-auth-icon'),
-          width: 22,
-          height: 22,
-          excludeFromSemantics: true,
-        ),
-        loading: _busy,
-        onPressed: _busy
-            ? null
-            : () => _continueSignUp(() => _social(widget.onGoogle)),
-      ),
-      if (!kIsWeb &&
-          defaultTargetPlatform == TargetPlatform.iOS &&
-          widget.onApple != null) ...[
-        const SizedBox(height: 12),
+      if (!_agreementOnly) ...[
+        const SizedBox(height: 52),
         BlabAuthMethodButton.onboarding(
-          label: context.l10n.continueWithApple,
-          leading: const Icon(Icons.apple, size: 22),
+          label: context.l10n.continueWithGoogle,
+          leading: SvgPicture.asset(
+            'assets/onboarding/google.svg',
+            key: const Key('google-auth-icon'),
+            width: 22,
+            height: 22,
+            excludeFromSemantics: true,
+          ),
+          loading: _busy,
           onPressed: _busy
               ? null
-              : () => _continueSignUp(() => _social(widget.onApple!)),
+              : () => _continueSignUp(() => _social(widget.onGoogle)),
+        ),
+        if (!kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.iOS &&
+            widget.onApple != null) ...[
+          const SizedBox(height: 12),
+          BlabAuthMethodButton.onboarding(
+            label: context.l10n.continueWithApple,
+            leading: const Icon(Icons.apple, size: 22),
+            onPressed: _busy
+                ? null
+                : () => _continueSignUp(() => _social(widget.onApple!)),
+          ),
+        ],
+        const SizedBox(height: 12),
+        BlabAuthMethodButton.onboarding(
+          label: context.l10n.continueWithEmail,
+          leading: SvgPicture.asset(
+            'assets/onboarding/email.svg',
+            key: const Key('email-auth-icon'),
+            width: 22,
+            height: 22,
+            excludeFromSemantics: true,
+          ),
+          onPressed: _busy ? null : () => _continueSignUp(widget.onEmail),
         ),
       ],
-      const SizedBox(height: 12),
-      BlabAuthMethodButton.onboarding(
-        label: context.l10n.continueWithEmail,
-        leading: SvgPicture.asset(
-          'assets/onboarding/email.svg',
-          key: const Key('email-auth-icon'),
-          width: 22,
-          height: 22,
-          excludeFromSemantics: true,
-        ),
-        onPressed: _busy ? null : () => _continueSignUp(widget.onEmail),
-      ),
-      if (_error != null) ...[
+      if (_error != null || widget.freshAccountRefused) ...[
         const SizedBox(height: 10),
         Text(
-          _error!,
+          _error ?? context.l10n.freshAccountRequiresSignUp,
           textAlign: TextAlign.center,
           style: const TextStyle(color: OnboardingTheme.error, fontSize: 13),
         ),
@@ -279,29 +303,46 @@ class _AuthMethodScreenState extends State<AuthMethodScreen> {
           ),
         ),
       ],
-      const SizedBox(height: 14),
-      TextButton(
-        onPressed: _busy ? null : widget.onSwitchMode,
-        child: Text(
-          isSignUp
-              ? context.l10n.alreadyHaveAccount
-              : context.l10n.dontHaveAccountSignUp,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: OnboardingTheme.warmInk, fontSize: 14),
+      if (_agreementOnly) ...[
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: _busy
+              ? null
+              : () => _continueSignUp(() => _social(widget.onAcceptAgreement!)),
+          child: Text(context.l10n.continueAction),
         ),
-      ),
+        TextButton(
+          onPressed: _busy ? null : widget.onDeleteAccount,
+          child: Text(context.l10n.deleteAccount),
+        ),
+      ] else ...[
+        const SizedBox(height: 14),
+        TextButton(
+          onPressed: _busy ? null : widget.onSwitchMode,
+          child: Text(
+            isSignUp
+                ? context.l10n.alreadyHaveAccount
+                : context.l10n.dontHaveAccountSignUp,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: OnboardingTheme.warmInk,
+              fontSize: 14,
+            ),
+          ),
+        ),
+      ],
     ];
     final screen = PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_busy) widget.onBack();
+        if (!didPop && !_busy && !_agreementOnly) widget.onBack();
       },
       child: OnboardingScaffold(
         body: Column(
           children: [
             OnboardingTopBar(
               languageCode: widget.interfaceLanguageCode,
-              onBack: widget.onBack,
+              onBack: _agreementOnly ? null : widget.onBack,
               onLanguagePressed: _changeLanguage,
             ),
             Expanded(
@@ -360,7 +401,7 @@ class _AuthMethodScreenState extends State<AuthMethodScreen> {
     if (Router.maybeOf(context) == null) return screen;
     return BackButtonListener(
       onBackButtonPressed: () async {
-        if (!_busy) widget.onBack();
+        if (!_busy && !_agreementOnly) widget.onBack();
         return true;
       },
       child: screen,

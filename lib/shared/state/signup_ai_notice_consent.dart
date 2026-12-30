@@ -13,8 +13,8 @@ import 'signup_ai_consent_intent.dart';
 /// Separate from [ChatAiConsentService] so an acceptance is never filed under
 /// the older in-app notice version, and so existing fakes stay untouched.
 abstract interface class SignupAiNoticeService {
-  /// Grants Practice AI under the sign-up wording, plus recipient translation
-  /// when [includeTranslation] is set.
+  /// Records the all-chat agreement atomically for version 3. Older notices
+  /// used a separate write for recipient translation.
   Future<void> accept(
     String userId, {
     required int noticeVersion,
@@ -55,7 +55,9 @@ class _SupabaseSignupAiNoticeService implements SignupAiNoticeService {
       'p_allowed': true,
       'p_notice_version': noticeVersion,
     });
-    if (!includeTranslation) return;
+    // With v3 the backend grants both scopes in the versioned RPC. Do not
+    // issue a second write that could fail after the agreement was recorded.
+    if (noticeVersion == kSignupAiNoticeVersion || !includeTranslation) return;
     await _rpc(userId, 'set_chat_ai_consent', {
       'p_scope': 'translation',
       'p_allowed': true,
@@ -85,7 +87,11 @@ Future<void> bindSignupAiConsent({
   if (!accepted) return;
   try {
     final existing = await consent.read(userId);
-    if (existing.practice) return;
+    if (existing.noticeVersion == noticeVersion &&
+        existing.practice &&
+        (!includeTranslation || existing.translation)) {
+      return;
+    }
     await notice.accept(
       userId,
       noticeVersion: noticeVersion,

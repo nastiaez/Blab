@@ -4,7 +4,6 @@
   "resendSignupCode": "Code erneut senden",
   "codeVerifying": "Wird überprüft…",
   "codeInvalid": "Der Code ist ungültig oder abgelaufen. Fordere einen neuen an.",
-
   "@@locale": "de",
   "appName": "Blab",
   "wordHelpPending": "Die Worthilfe ist noch nicht verfügbar.",
@@ -686,8 +685,14 @@
   "practiceAiConsentLoadError": "Deine KI-Einstellung konnte nicht geladen werden.",
   "notNow": "Nicht jetzt",
   "signupUnavailable": "Die Registrierung konnte nicht abgeschlossen werden. Bitte versuche es gleich noch einmal.",
+  "allChatAiAgreementTitle": "KI-Einwilligung",
+  "withdrawAiAgreement": "KI-Einwilligung widerrufen",
+  "withdrawAiAgreementCaption": "Öffnet „Konto löschen“. Wenn du dein Konto löschst, werden künftig keine Nachrichten mehr mit KI-Diensten geteilt.",
+  "onboardingLearningLanguageTitle": "Sprache, die du lernen möchtest",
+  "onboardingLearningLanguageSubtitle": "Wähle die Sprache, die du in deinen Chats üben möchtest. Du kannst sie später ändern.",
   "onboardingAiConsentLabel": "Erlaube Blab, deine Nachrichten zur Übersetzung oder Korrektur an OpenAI zu senden.",
   "onboardingAiConsentLearnMore": "Erfahre mehr darüber,",
   "onboardingAiConsentDataLink": "wie Blab deine Daten verarbeitet",
-  "onboardingAiConsentRequired": "Bitte stimme KI-Übersetzungen und -Korrekturen zu, um fortzufahren."
+  "onboardingAiConsentRequired": "Bitte stimme KI-Übersetzungen und -Korrekturen zu, um fortzufahren.",
+  "freshAccountRequiresSignUp": "Für diese Anmeldung gibt es kein Blab-Konto. Erstelle ein Konto über „Registrieren“ und akzeptiere die KI-Einwilligung."
 }

@@ -222,7 +222,13 @@ GoRoute _blabRoute({
                   )),
 );
 
-final GoRouter blabRouter = GoRouter(
+final GoRouter blabRouter = _createBlabRouter(_currentSessionOrNull);
+
+@visibleForTesting
+GoRouter createBlabRouterForTest(Session? Function() currentSession) =>
+    _createBlabRouter(currentSession);
+
+GoRouter _createBlabRouter(Session? Function() currentSession) => GoRouter(
   initialLocation: '/bootstrap',
   observers: [appSnackRouteObserver],
   redirect: (context, state) async {
@@ -236,7 +242,7 @@ final GoRouter blabRouter = GoRouter(
         return '/${uri.host}${uri.path}';
       }
     }
-    final session = _currentSessionOrNull();
+    final session = currentSession();
     final signedIn = session != null;
     if (loc == '/bootstrap' ||
         loc == '/auth/verify-email' ||
@@ -314,7 +320,7 @@ final GoRouter blabRouter = GoRouter(
           await Supabase.instance.client.auth.refreshSession();
         } catch (_) {}
       }
-      final signedIn = _currentSessionOrNull() != null;
+      final signedIn = currentSession() != null;
       blabRouter.go(
         callback == AuthCallbackRoute.emailChange
             ? confirmedEmailChangeDestination(signedIn: signedIn)
@@ -347,6 +353,11 @@ final GoRouter blabRouter = GoRouter(
             _openOnboardingDestination(context, destination),
       ),
     ),
+    if (kRequireSignupAiConsent)
+      _blabRoute(
+        path: kRequiredAiPermissionLocation,
+        builder: (_, _) => const _RequiredAiPermissionRoute(),
+      ),
     _blabRoute(
       path: '/onboarding/welcome',
       builder: (context, state) => Consumer(
@@ -447,6 +458,8 @@ final GoRouter blabRouter = GoRouter(
         context: context,
         mode: AuthMode.logIn,
         fromTesterReentry: state.uri.queryParameters['ai-reentry'] == '1',
+        freshAccountRefused:
+            state.uri.queryParameters['new-account-refused'] == '1',
       ),
     ),
     _blabRoute(
@@ -503,6 +516,14 @@ final GoRouter blabRouter = GoRouter(
     ),
     _blabRoute(
       path: '/auth/signup/email',
+      redirect: (context, state) {
+        if (!kRequireSignupAiConsent) return null;
+        final accepted = ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(signupAiConsentIntentProvider).accepted;
+        return accepted ? null : '/auth/signup';
+      },
       builder: (context, state) => _emailAuthRoute(
         context: context,
         state: state,
@@ -524,6 +545,11 @@ final GoRouter blabRouter = GoRouter(
     ),
     _blabRoute(
       path: '/auth',
+      redirect: (_, state) => !kRequireSignupAiConsent
+          ? null
+          : state.uri.queryParameters['mode'] == 'login'
+          ? '/auth/login'
+          : '/auth/signup',
       builder: (context, state) {
         final q = state.uri.queryParameters;
         final mode = q['mode'] == 'login' ? AuthMode.logIn : AuthMode.signUp;
@@ -565,7 +591,7 @@ final GoRouter blabRouter = GoRouter(
     _blabRoute(
       path: '/auth/email-changed',
       redirect: (context, state) {
-        final signedIn = _currentSessionOrNull() != null;
+        final signedIn = currentSession() != null;
         return confirmedEmailChangeDestination(signedIn: signedIn);
       },
     ),
@@ -598,8 +624,12 @@ final GoRouter blabRouter = GoRouter(
     ),
     _blabRoute(
       path: '/group-invite/:token',
-      builder: (context, state) =>
-          GroupJoinScreen(token: state.pathParameters['token'] ?? ''),
+      builder: (context, state) {
+        final page = GroupJoinScreen(
+          token: state.pathParameters['token'] ?? '',
+        );
+        return kRequireSignupAiConsent ? _OnboardingGuard(child: page) : page;
+      },
     ),
     _blabRoute(
       path: '/chats/empty',
@@ -740,6 +770,7 @@ Future<void> _openOnboardingDestination(
   final location = switch (destination) {
     OnboardingDestination.legacyAuth => '/auth',
     OnboardingDestination.testerAiLogin => '/auth/login?ai-reentry=1',
+    OnboardingDestination.requiredAiPermission => kRequiredAiPermissionLocation,
     OnboardingDestination.welcome => '/onboarding/welcome',
     OnboardingDestination.confirmName => '/onboarding/name',
     OnboardingDestination.language => '/onboarding/language',
@@ -904,12 +935,14 @@ Future<void> _bindSignupAiConsent(WidgetRef ref) async {
     intent.clear();
     return;
   }
+  final container = ProviderScope.containerOf(ref.context, listen: false);
   await bindSignupAiConsent(
     intent: intent,
     consent: ref.read(chatAiConsentServiceProvider),
     notice: ref.read(signupAiNoticeServiceProvider),
     userId: userId,
   );
+  container.invalidate(chatAiConsentProvider);
 }
 
 Future<void> _bindTesterAiReentry(ProviderContainer container) async {
@@ -934,6 +967,7 @@ Future<void> _continueWithGoogle(
   BuildContext context,
   WidgetRef ref, {
   required bool testerReentry,
+  required AuthMode mode,
 }) async {
   final container = ProviderScope.containerOf(context);
   try {
@@ -942,6 +976,9 @@ Future<void> _continueWithGoogle(
     _discardSignupAiConsent(ref);
     if (testerReentry) container.read(testerAiReentryProvider).discardChoice();
     rethrow;
+  }
+  if (!testerReentry && await _refuseFreshSocialAccount(ref, mode)) {
+    return;
   }
   if (testerReentry) {
     await _bindTesterAiReentry(container);
@@ -966,10 +1003,44 @@ Future<void> _continueWithGoogle(
   }
 }
 
+/// Log in must never create an account: every account is created through
+/// sign-up with the required AI agreement accepted. A social sign-in that
+/// produced a brand-new identity is signed out again and reported as an
+/// error. An existing account without the agreement keeps the ordinary
+/// required-agreement route.
+Future<bool> _refuseFreshSocialAccount(WidgetRef ref, AuthMode mode) async {
+  if (mode != AuthMode.logIn || !kRequireSignupAiConsent) return false;
+  final auth = ref.read(supabaseAuthServiceProvider);
+  final user = auth.currentUser;
+  if (user == null ||
+      !isNewAuthAccount(
+        createdAt: user.createdAt,
+        lastSignInAt: user.lastSignInAt,
+      )) {
+    return false;
+  }
+  // An account that already holds the current agreement was created through
+  // sign-up as intended, even if it signs in again immediately.
+  try {
+    final receipt = await ref
+        .read(chatAiConsentServiceProvider)
+        .read(user.id);
+    if (receipt.acceptedAllChatAgreement) return false;
+  } catch (_) {
+    // Unconfirmed permission is treated as no agreement for a brand-new
+    // identity, so Log in still cannot be a way around sign-up.
+  }
+  _discardSignupAiConsent(ref);
+  await auth.signOut();
+  blabRouter.go('/auth/login?new-account-refused=1');
+  return true;
+}
+
 Widget _authMethodRoute({
   required BuildContext context,
   required AuthMode mode,
   bool fromTesterReentry = false,
+  bool freshAccountRefused = false,
 }) {
   return Consumer(
     builder: (context, ref, _) {
@@ -984,7 +1055,8 @@ Widget _authMethodRoute({
         ref.read(signupAiConsentIntentProvider).clear();
       }
       return AuthMethodScreen(
-        key: ValueKey((mode, testerReentry)),
+        key: ValueKey((mode, testerReentry, freshAccountRefused)),
+        freshAccountRefused: mode == AuthMode.logIn && freshAccountRefused,
         testerReentry: testerReentry,
         onTesterAiContinue: testerReentry ? reentry.choose : null,
         mode: mode,
@@ -1008,8 +1080,12 @@ Widget _authMethodRoute({
             extra: 'onboarding-back',
           );
         },
-        onGoogle: () =>
-            _continueWithGoogle(context, ref, testerReentry: testerReentry),
+        onGoogle: () => _continueWithGoogle(
+          context,
+          ref,
+          testerReentry: testerReentry,
+          mode: mode,
+        ),
         onApple: () async {
           final container = ProviderScope.containerOf(context);
           try {
@@ -1018,6 +1094,10 @@ Widget _authMethodRoute({
             _discardSignupAiConsent(ref);
             if (testerReentry) reentry.discardChoice();
             rethrow;
+          }
+          if (!testerReentry &&
+              await _refuseFreshSocialAccount(ref, mode)) {
+            return;
           }
           if (testerReentry) {
             await _bindTesterAiReentry(container);
@@ -1057,6 +1137,7 @@ Widget _authMethodRoute({
             .set(interfaceLanguageForCode(code)),
         onTerms: () => openExternalUrl(kTermsUrl),
         onPrivacy: () => openExternalUrl(kPrivacyPolicyUrl),
+        onAiDetails: () => openExternalUrl(kAiProcessingPolicyUrl),
       );
     },
   );
@@ -1103,6 +1184,7 @@ Future<void> _finishEmailAuth(
   final container = ProviderScope.containerOf(context);
   if (mode == AuthMode.signUp) {
     await bindSignupAiConsentForContainer(container);
+    if (kRequireSignupAiConsent) container.invalidate(chatAiConsentProvider);
   } else if (kRequireSignupAiConsent) {
     container.read(signupAiConsentIntentProvider).clear();
     if (testerReentry) {
@@ -1257,6 +1339,53 @@ class _LanguageSetupRoute extends ConsumerWidget {
   }
 }
 
+class _RequiredAiPermissionRoute extends ConsumerWidget {
+  const _RequiredAiPermissionRoute();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final locale = ref.watch(interfaceLanguageProvider);
+    final auth = ref.watch(supabaseAuthServiceProvider);
+    ref.watch(authSessionProvider);
+    final userId = auth.currentUser?.id;
+    if (userId == null) return const _ProfileLoadingScreen();
+    return AuthMethodScreen(
+      key: ValueKey(userId),
+      mode: AuthMode.logIn,
+      interfaceLanguageCode: locale.code,
+      onBack: () {},
+      onGoogle: () async {},
+      onEmail: () {},
+      onSwitchMode: () {},
+      onChangeInterfaceLanguage: (code) => ref
+          .read(interfaceLanguageProvider.notifier)
+          .set(interfaceLanguageForCode(code)),
+      onTerms: () => openExternalUrl(kTermsUrl),
+      onPrivacy: () => openExternalUrl(kPrivacyPolicyUrl),
+      onAiDetails: () => openExternalUrl(kAiProcessingPolicyUrl),
+      onDeleteAccount: () => openExternalUrl(kDeleteAccountUrl),
+      onAcceptAgreement: () async {
+        final notice = ref.read(signupAiNoticeServiceProvider);
+        final consent = ref.read(chatAiConsentServiceProvider);
+        await notice.accept(
+          userId,
+          noticeVersion: kSignupAiNoticeVersion,
+          includeTranslation: true,
+        );
+        final receipt = await consent.read(userId);
+        if (!context.mounted) return;
+        if (auth.currentUser?.id != userId ||
+            !receipt.acceptedAllChatAgreement) {
+          throw StateError('All-chat AI agreement not confirmed');
+        }
+        ref.invalidate(chatAiConsentProvider);
+        ref.invalidate(onboardingDestinationProvider);
+        context.go('/bootstrap');
+      },
+    );
+  }
+}
+
 class _OnboardingGuard extends ConsumerStatefulWidget {
   const _OnboardingGuard({required this.child});
 
@@ -1273,8 +1402,12 @@ class _OnboardingGuardState extends ConsumerState<_OnboardingGuard> {
   Widget build(BuildContext context) {
     final destination = ref.watch(onboardingDestinationProvider);
     return destination.when(
+      skipLoadingOnRefresh: !kRequireSignupAiConsent,
       data: (value) {
-        if (value == OnboardingDestination.chats) return widget.child;
+        if (value == OnboardingDestination.chats) {
+          _delivered = null;
+          return widget.child;
+        }
         if (value == OnboardingDestination.retry) {
           return _ProfileLoadingScreen(
             error: true,
