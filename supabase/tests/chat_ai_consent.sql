@@ -22,7 +22,7 @@ insert into public.chat_members(chat_id, user_id, learning_language, mode) value
 
 create function pg_temp.decision(p_practice boolean, p_translation boolean) returns void language plpgsql as $$
 begin
-  if public.get_chat_ai_consent() is distinct from jsonb_build_object('practice', p_practice, 'translation', p_translation) then
+  if public.get_chat_ai_consent() - 'notice_version' is distinct from jsonb_build_object('practice', p_practice, 'translation', p_translation) then
     raise exception 'unexpected_decision';
   end if;
 end $$;
@@ -70,7 +70,7 @@ do $$ begin
     if sqlerrm <> 'practice_ai_notice_required' then raise; end if;
   end;
   begin
-    perform public.set_practice_ai_consent(true, 3);
+    perform public.set_practice_ai_consent(true, 4);
     raise exception 'wrong notice version accepted';
   exception when invalid_parameter_value then null;
   end;
